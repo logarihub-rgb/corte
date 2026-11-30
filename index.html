@@ -144,7 +144,10 @@ const dhm=iso=>{if(!iso)return'';const d=new Date(iso);return(dstr(d)===hoje()?'
 const dur=(a,b)=>{const m=Math.round((new Date(b)-new Date(a))/60000);if(!(m>=0))return'';return m<60?m+' min':Math.floor(m/60)+'h'+(m%60?pad(m%60):'')};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const num=v=>{const x=parseFloat(String(v).replace(',','.'));return isNaN(x)?0:x};
-function store(k,v){try{v===undefined?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}
+function store(k,v){try{v===undefined?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}if(v&&/_pin$/.test(k))lgGuarda(v)}
+/* login único: o PIN que entrou em um app da Logari fica disponível para os outros neste aparelho */
+function lgPins(){try{return JSON.parse(localStorage.getItem('lg_pins')||'[]')}catch(e){return[]}}
+function lgGuarda(p){const L=lgPins().filter(x=>x!==p);L.unshift(p);try{localStorage.setItem('lg_pins',JSON.stringify(L.slice(0,5)))}catch(e){}}
 function getStore(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
 function loading(on,txt){let e=$('#ld');if(on&&!e){e=document.createElement('div');e.id='ld';e.className='load';document.body.appendChild(e)}if(e&&on)e.textContent=txt||'Carregando…';if(!on&&e)e.remove()}
@@ -790,7 +793,7 @@ document.addEventListener('focusout',e=>{const t=e.target;if(t.tagName==='INPUT'
 (function(){const q=new URLSearchParams(location.search),c=q.get('c');
   if(c){portal(c);if(q.get('v'))voltaPortal();return}
   if(DEMO)$('#ldemo').textContent='Demonstração: PIN 1234 (Manuel), 5678 (sócio) ou 1111 (equipe)';
-  const p=getStore('cor_pin');if(p){$('#pin').value=p;entrar()}})();
+  const p=getStore('cor_pin');const lgL=p?[]:lgPins();(async()=>{if(p){$('#pin').value=p;entrar();return}for(const q of lgL){$('#pin').value=q;await entrar();if(getStore('cor_pin'))return}$('#pin').value='';const le=$('#lerr');if(le)le.textContent=''})();})();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 setInterval(()=>{if(D&&!$('.sheet')&&TAB==='hoje'&&document.visibilityState==='visible')render()},60000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&D&&!PORTAL)carregar()});
