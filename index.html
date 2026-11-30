@@ -190,7 +190,7 @@ input,select,textarea{font-size:17px!important;min-height:46px;border-radius:12p
   new MutationObserver(()=>{const k=chave();if(k!==ult){ult=k;entra()}requestAnimationFrame(pilula)}).observe(main,{childList:true});
   addEventListener('resize',()=>requestAnimationFrame(pilula));
   window.lgVarre=function(fn){if(LENTO){fn&&fn();return}let w=document.querySelector('.lg-wipe');if(!w){w=document.createElement('div');w.className='lg-wipe';document.body.appendChild(w)}w.classList.remove('go');void w.offsetWidth;w.classList.add('go');setTimeout(()=>fn&&fn(),330)};
-  window.lgSaudacao=function(nome){const h=new Date().getHours(),s=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';return`<div class="lg-greet">${s}, <span>${String(nome||'').split(' ')[0].replace(/[<>&"]/g,'')}</span></div>`};
+  window.lgSaudacao=function(nome){const h=new Date().getHours(),s=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';return`<div class="lg-greet">${s}, <span>${(/^logari$/i.test(String(nome||'').trim())?'Manuel':String(nome||'').split(' ')[0].toLowerCase().replace(/^./,c=>c.toUpperCase())).replace(/[<>&"]/g,'')}</span></div>`};
 })();
 
 </script>
@@ -386,7 +386,7 @@ const IC={fila:'<svg viewBox="0 0 24 24"><path d="M4 6h12M4 12h16M4 18h9"/><circ
 function ir(t){TAB=t;history.pushState({t},'');render();scrollTo(0,0)}
 window.addEventListener('popstate',e=>{if($('.sheet')){close_(true);history.pushState({t:TAB},'');return}TAB=(e.state&&e.state.t)||'hoje';render()});
 function render(){if(!D)return;
-  const tabs=[['hoje','Hoje'],['fila','Fila'],['cortes','Cortes'],['clientes','Clientes'],['links','Links']];if(ADM())tabs.push(['caixa','Caixa']);
+  const tabs=[['hoje','Hoje'],['fila','Fila'],['cortes','Cortes'],['clientes','Clientes']];if(ADM())tabs.push(['caixa','Caixa']);
   $('#nav').innerHTML=tabs.map(([k,n])=>`<button class="${TAB===k?'on':''}" onclick="ir('${k}')">${IC[k]}${n}</button>`).join('');
   const V={avisos:vAvisos,assist:vAssist,fila:vFilaCorte,hoje:vHoje,cortes:vCortes,clientes:vClientes,caixa:vCaixa,links:vLinks}[TAB]||vHoje;
   $('#main').innerHTML=(DEMO?'<div class="demo">Modo demonstração — os dados ficam só neste aparelho. PINs: 1234 (Manuel), 5678 (sócio), 1111 (equipe).</div>':'')+vFila()+V();
@@ -415,7 +415,7 @@ function vHoje(){const at=ordena(D.cortes.filter(c=>!c.retirado));
   const ocs=at.filter(c=>pendOc(c).length),and=at.filter(c=>!pendOc(c).length&&proxima(c)),pr=at.filter(c=>!pendOc(c).length&&!proxima(c));
   let h='';
   const hj=D.cortes.filter(c=>c.data===hoje()),pcH=hj.reduce((s,c)=>s+calc(c).total,0);
-  h+=`<div class="grid3" style="margin-bottom:10px"><div class="st"><span class="k">Em produção</span><b>${and.length}</b></div><div class="st"><span class="k">Prontos</span><b>${pr.length}</b></div><div class="st"><span class="k">Peças hoje</span><b>${n0(pcH)}</b></div></div>`;
+  h+=(window.lgSaudacao?lgSaudacao(D.user.nome):'')+`<div class="lg-sub">${ocs.length?ocs.length+' esperando o cliente · ':''}${pr.length} pronto${pr.length!==1?'s':''} para retirar</div><div class="hero"><div class="hl">Cortes em produção</div><div class="num">${and.length}</div><div class="sub">${n0(pcH)} peças cortadas hoje</div></div>`;
   if(ADM()){const ar=D.cortes.map(c=>calc(c)).filter(k=>k.saldo>0.01&&k.valor>0).reduce((s,k)=>s+k.saldo,0);if(ar>0)h+=`<div class="card alert row sp" onclick="ir('caixa')"><span>A receber dos cortes</span><b class="mid">${brl(ar)}</b></div>`}
   if(ocs.length)h+=`<div class="k" style="margin:14px 0 6px">⚠ Ocorrências aguardando o cliente</div>`+ocs.map(c=>cardCorte(c)).join('');
   h+=`<div class="k" style="margin:14px 0 6px">Em produção</div>`+(and.length?and.map(c=>cardCorte(c)).join(''):'<div class="empty">Nenhum corte em andamento</div>');
@@ -741,8 +741,9 @@ async function etiquetas(id){const c=corteDe(id),k=calc(c),cl=cliDe(c.cli);loadi
 
 /* ============ CLIENTES ============ */
 function vClientes(){const L=(D.clientes||[]).slice().sort((a,b)=>a.nome.localeCompare(b.nome));
-  if(!L.length)return'<div class="empty">Nenhum cliente ainda</div>';
-  return L.map(c=>{const cs=D.cortes.filter(x=>x.cli===c.id),ks=cs.map(calc),pc=ks.reduce((s,k)=>s+k.total,0),sd=ks.filter(k=>k.valor>0).reduce((s,k)=>s+Math.max(0,k.saldo),0);
+  const lk=`<button class="btn sec" style="margin:0 0 12px" onclick="ir('links')">Links dos clientes ›</button>`;
+  if(!L.length)return lk+'<div class="empty">Nenhum cliente ainda</div>';
+  return lk+L.map(c=>{const cs=D.cortes.filter(x=>x.cli===c.id),ks=cs.map(calc),pc=ks.reduce((s,k)=>s+k.total,0),sd=ks.filter(k=>k.valor>0).reduce((s,k)=>s+Math.max(0,k.saldo),0);
     return`<button class="item" onclick="detCliente('${c.id}')"><div class="row sp"><b>${esc(c.nome)}</b>${ADM()&&sd>0.01?`<span class="pill warn">a receber ${brl(sd)}</span>`:''}</div>
     <div class="mut">${cs.length} corte${cs.length!==1?'s':''} · ${n0(pc)} peças${ADM()&&c.preco!=null?' · '+brl(c.preco)+'/pç':''}${c.fora?' · tecido de fora':''}</div></button>`}).join('')}
 function linkPortal(c){return location.href.split('?')[0].split('#')[0]+'?c='+c.chave}
