@@ -915,10 +915,25 @@ function previsoes(){const cap=Math.max(1,+(D.config||{}).caprol||20),P={};let d
   L.forEach(c=>{const r=Math.max(1,calc(c).rolos);if(usado>0&&usado+r>cap){do{d.setDate(d.getDate()+1)}while(!util(d));usado=0}P[c.id]=dstr(d);usado+=r});return P}
 const DSF=['dom','seg','ter','qua','qui','sex','sáb'];
 const dsem=d=>DSF[new Date(d+'T12:00').getDay()]+' '+dbr(d);
+/* pedidos marcados como "Corte Sandel" no app Tecido: aparecem na fila; só libera o corte quando a compra está paga */
+function tecMarcas(){const v=D.config&&D.config.tecSandel;if(v&&typeof v==='object')return v;try{const o=JSON.parse(v||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}}
+let TEC_BUSCA=0;
+function tecAuto(){let pin=null;try{pin=localStorage.getItem('tec_pin')}catch(e){}if(!pin||Date.now()-TEC_BUSCA<120000||Date.now()-TECV.t<120000)return;TEC_BUSCA=Date.now();
+  tecCompras().then(()=>{if(TAB==='fila'&&!$('.sheet'))render()}).catch(()=>{})}
+function pedidosTec(){const MK=tecMarcas();return (TECV.lista||[]).filter(v=>MK[v.cod]).map(v=>({v,d:dispCompra(v)})).filter(x=>Object.keys(x.d).length)}
+function cortarPedido(cod){const v=(TECV.lista||[]).find(x=>x.cod===cod);if(!v)return;if(!v.pago)return toast('Ainda não autorizado: a compra não está paga.');
+  let c=(D.clientes||[]).find(x=>nrm2(x.nome)===nrm2(v.cliente));
+  if(!c){c={id:uid(),nome:v.cliente,tel:'',preco:D.config.preco||0.4,fora:false,chave:chave()};acao('put',{tab:'clientes',rec:c},false)}
+  cortarCompra(c.id,cod)}
+function vPedidosTec(){if(!ADM())return '';tecAuto();
+  if(!TECV.lista)return `<button class="btn sec" style="margin-bottom:10px" onclick="tecCompras().then(render).catch(e=>toast(e.message))">Ver pedidos do app Tecido</button>`;
+  const L=pedidosTec();if(!L.length)return '';
+  return `<div class="k" style="margin:4px 0 6px">Pedidos de corte · app Tecido</div>`+L.map(({v,d})=>`<div class="item" style="cursor:default"><div class="row sp"><div style="min-width:0"><b>${esc(v.cliente)}</b><div class="mut" style="font-size:13px">Compra ${esc(v.cod)} · ${dbr(v.data)}</div><div style="font-size:13px;margin-top:3px">${Object.entries(d).map(([k,n])=>`${dot(k)} ${esc(k)} <b>${n}</b>`).join(' · ')}</div></div>
+  ${v.pago?`<button class="btn sm" style="flex:none" onclick="cortarPedido('${esc(v.cod)}')">Cortar</button>`:'<span class="pill warn" style="flex:none">Não autorizado</span>'}</div>${v.pago?'':'<div class="mut" style="font-size:12px;margin-top:4px">Libera quando o cliente pagar o tecido.</div>'}</div>`).join('')}
 function vFilaCorte(){const P=previsoes(),and=ordFila(D.cortes.filter(emAnd)),fila=ordFila(D.cortes.filter(naFila)),adm=ADM(),cap=+(D.config||{}).caprol||20;
   const rol=fila.reduce((s,c)=>s+calc(c).rolos,0);
   let h=`<div class="grid3" style="margin-bottom:10px"><div class="st"><span class="k">Na fila</span><b>${fila.length}</b></div><div class="st"><span class="k">Rolos</span><b>${n0(rol)}</b></div><div class="st"><span class="k">Fila até</span><b style="font-size:16px">${fila.length?dsem(P[fila[fila.length-1].id]):'—'}</b></div></div>
-  <div class="hint" style="margin-bottom:10px">Previsão com ${cap} rolos por dia${(D.config||{}).sab==='0'?', sem sábado':''}. ${adm?'Muda em Caixa › Ajustes.':''}</div>`;
+  <div class="hint" style="margin-bottom:10px">Previsão com ${cap} rolos por dia${(D.config||{}).sab==='0'?', sem sábado':''}. ${adm?'Muda em Caixa › Ajustes.':''}</div>`+vPedidosTec();
   if(and.length)h+=`<div class="k" style="margin:6px 0">Cortando agora</div>`+and.map(c=>itemFila(c,P,0)).join('');
   h+=`<div class="k" style="margin:14px 0 6px">Próximos</div>`+(fila.length?fila.map((c,i)=>itemFila(c,P,i+1,adm,i===0,i===fila.length-1)).join(''):'<div class="empty">Fila vazia</div>');
   return h}
