@@ -813,8 +813,8 @@ function quitada(v){if(/^\s*logari\s*$/i.test(v.cliente||''))return true;if(v.pa
 function dispCompra(v){const u={};(D.cortes||[]).filter(c=>c.compra===v.cod).forEach(c=>(c.cores||[]).forEach(x=>u[x.cor]=(u[x.cor]||0)+(+x.rolos||0)));
   const t={};v.rolos.forEach(r=>{const c=r.cor[0].toUpperCase()+r.cor.slice(1);t[c]=(t[c]||0)+1});const o={};Object.keys(t).forEach(c=>{const n=t[c]-(u[c]||0);if(n>0)o[c]=n});return o}
 function tecDoCli(c){if(!TECV.lista)return `<button class="btn sec" onclick="tecCompras().then(()=>detCliente('${c.id}')).catch(e=>toast(e.message))">🧵 Ver tecido dele no app Tecido</button>`;
-  const L=TECV.lista.filter(v=>nrm2(v.cliente)===nrm2(c.nome)).map(v=>({v,d:dispCompra(v)})).filter(x=>Object.keys(x.d).length);
-  if(!L.length)return '<div class="mut">Nenhum tecido disponível para cortar.</div>';
+  const MK=(D.config&&D.config.tecSandel)||{};const L=TECV.lista.filter(v=>nrm2(v.cliente)===nrm2(c.nome)&&MK[v.cod]).map(v=>({v,d:dispCompra(v)})).filter(x=>Object.keys(x.d).length);
+  if(!L.length)return '<div class="mut">Nenhum tecido liberado. No app Tecido, abra a compra e toque em ✂️ Mandar para cortar na Sandel.</div>';
   return L.map(({v,d})=>`<div class="card" style="padding:10px"><div class="row sp"><b>Compra ${esc(v.cod)}</b><span class="mut">${dbr(v.data)}</span></div><div style="margin:4px 0">${Object.entries(d).map(([k,n])=>`${dot(k)} ${esc(k)} <b>${n}</b>`).join(' · ')}</div>${v.pago?`<button class="btn sm" onclick="cortarCompra('${c.id}','${esc(v.cod)}')">✂️ Cortar este tecido</button>`:'<div class="mut" style="font-size:12.5px">Aguardando pagamento no app Tecido</div>'}</div>`).join('')}
 function cortarCompra(cli,cod){const v=(TECV.lista||[]).find(x=>x.cod===cod);if(!v)return;const d=dispCompra(v);fCorte(null);
   FORM.cli=cli;FORM.compra=cod;const k=cliDe(cli);if(k.preco!=null)FORM.preco=k.preco;FORM.cores=Object.entries(d).map(([cor,n])=>({cor,rolos:n,folhas:0}));reopen(htmlForm())}
