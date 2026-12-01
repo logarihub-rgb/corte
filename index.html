@@ -503,7 +503,7 @@ function retirar(id){const c=corteDe(id);acao('set',{tab:'cortes',id,campo:'reti
 function detCorte(id){open_(htmlCorte(id),()=>{if(corteDe(id))reopen(htmlCorte(id));else close_()});carregaFotos(id)}
 function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cliDe(c.cli),s=status(c),adm=ADM();
   let h=`<div class="row sp"><h2>${esc(c.cod)} · ${esc(cl.nome)}</h2><span class="pill ${s.k}">${esc(s.t)}</span></div>
-  <div class="mut">${esc(c.modelo||'')}${c.ref?' · risco '+esc(c.ref):''} · ${dbrY(c.data)}${c.retirado?' · retirado '+dbr(c.retirado):''}</div>
+  <div class="mut">${esc(c.modelo||'')}${c.ref?' · risco '+esc(c.ref):''} · ${dbrY(c.data)}${c.retirado?' · retirado '+dbr(c.retirado):''}</div>${c.compra?`<div class="mut" style="margin-top:2px">Tecido da compra <b style="color:var(--ink)">${esc(c.compra)}</b>${naoPago(c)?' · <span style="color:var(--warn)">corte não autorizado, falta pagar</span>':''}</div>`:''}
   <div class="grid3" style="margin-top:12px"><div class="st"><span class="k">Peças</span><b>${n0(k.total)}</b></div><div class="st"><span class="k">Folhas</span><b>${n0(k.folhas)}</b></div><div class="st"><span class="k">Rolos</span><b>${n0(k.rolos)}</b></div></div>`;
   if(adm)h+=`<div class="grid3" style="margin-top:8px"><div class="st"><span class="k">Valor</span><b style="font-size:17px">${brl(k.valor)}</b></div><div class="st"><span class="k">Pago</span><b style="font-size:17px">${brl(k.pago)}</b></div><div class="st"><span class="k">Saldo</span><b style="font-size:17px;color:${k.saldo>0.01?'var(--warn)':'var(--ok)'}">${brl(k.saldo)}</b></div></div>`;
   // etapas
@@ -723,7 +723,7 @@ async function pdfCliente(id,c){c=c||corteDe(id);loading(true,'Gerando PDF…');
   doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text(c.cod,W-M,13.5,{align:'right'});doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(200,192,178);doc.text(dbrY(c.data),W-M,19,{align:'right'});
   // cliente
   lbl('Cliente',M,33);doc.setTextColor(...K);doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text(cl.nome||'',M,39.5);
-  doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(...K2);doc.text((c.modelo||'')+(c.ref?' · risco '+c.ref:''),M,45);
+  doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(...K2);doc.text((c.modelo||'')+(c.ref?' · risco '+c.ref:'')+(c.compra?' · tecido da compra '+c.compra:''),M,45);
   y=52;
   let sn=0;const secao=t=>{sn++;doc.setFont('helvetica','bold');doc.setFontSize(8);doc.setTextColor(...G);doc.text(String(sn).padStart(2,'0'),M,y+3.2);doc.setFontSize(9.5);doc.setTextColor(...K);doc.setCharSpace(.5);doc.text(t.toUpperCase(),M+6,y+3.2);doc.setCharSpace(0);y+=5.5};
   const BS={theme:'plain',margin:{left:M,right:M},styles:{fontSize:9.5,cellPadding:{top:1.15,bottom:1.15,left:2,right:2},textColor:K,lineColor:LN,lineWidth:{bottom:.2},overflow:'linebreak'}};
