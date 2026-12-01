@@ -809,12 +809,14 @@ async function tecCompras(){let pin=null;try{pin=localStorage.getItem('tec_pin')
   const r=await fetch(TEC_API,{method:'POST',body:JSON.stringify({pin,action:'dados',p:{force:false,ev:''}}),redirect:'follow'});const j=await r.json();
   if(!j||!j.ok){try{localStorage.removeItem('tec_pin')}catch(e){}throw new Error((j&&j.erro)||'Erro no app Tecido')}
   try{localStorage.setItem('tec_pin',pin)}catch(e){}
-  const d=j.data;TECV.lista=[...(d.vendas||[]),...((d.inv&&d.inv.retiradas)||[])].filter(v=>(v.rolos||[]).length).map(v=>({cod:codCompra(v),cliente:v.cliente,data:v.data,tipo:v.tipo,pago:quitada(v),rolos:(v.rolos||[]).map(r=>({cor:r.cor,kg:+r.kg||0}))}));
+  const d=j.data;const rolDe=v=>(v.rolos||[]).length?v.rolos:Object.entries(v.entregue||{}).flatMap(([c,q])=>Array.from({length:+q||0},()=>({cor:c,kg:0})));
+  TECV.lista=[...(d.vendas||[]),...((d.inv&&d.inv.retiradas)||[])].filter(v=>rolDe(v).length).map(v=>({cod:codCompra(v),cliente:v.cliente,data:v.data,tipo:v.tipo,pago:quitada(v),rolos:rolDe(v).map(r=>({cor:r.cor,kg:+r.kg||0}))}));
   TECV.t=Date.now();TECV.err='';try{localStorage.setItem('cor_tecv',JSON.stringify({lista:TECV.lista,t:TECV.t}))}catch(e){}return TECV.lista}
 const nrm2=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 function codCompra(v){const p=String(v.protocolo||'');return p&&!/enviando/.test(p)?p:(v.tipo==='pronta'?'PE':'EN')+'-'+String(v.aba||'').replace(/\s+/g,'').slice(0,8)+'-'+v.linha}
 function quitada(v){if(/^\s*logari\s*$/i.test(v.cliente||''))return true;if(v.pago)return true;const t=(v.tipo==='pronta'?+v.valorReal||0:(+v.valorReal||+v.estimado||0))+(+v.frete||0);return t>0&&(+v.recebido||0)>=t-0.01}
-function dispCompra(v){const u={};(D.cortes||[]).filter(c=>c.compra===v.cod).forEach(c=>(c.cores||[]).forEach(x=>u[x.cor]=(u[x.cor]||0)+(+x.rolos||0)));
+function dispCompra(v){const u={},cap=c=>{c=String(c||'').trim();return c?c[0].toUpperCase()+c.slice(1).toLowerCase():c};(D.cortes||[]).filter(c=>c.compra===v.cod).forEach(c=>(c.cores||[]).forEach(x=>u[cap(x.cor)]=(u[cap(x.cor)]||0)+(+x.rolos||0)));
+  (D.cortes||[]).forEach(c=>(c.compras||[]).filter(x=>x.cod===v.cod).forEach(x=>u[cap(x.cor)]=(u[cap(x.cor)]||0)+1));
   const t={};v.rolos.forEach(r=>{const c=r.cor[0].toUpperCase()+r.cor.slice(1);t[c]=(t[c]||0)+1});const o={};Object.keys(t).forEach(c=>{const n=t[c]-(u[c]||0);if(n>0)o[c]=n});return o}
 function tecDoCli(c){if(!TECV.lista)return `<button class="btn sec" onclick="tecCompras().then(()=>detCliente('${c.id}')).catch(e=>toast(e.message))">🧵 Ver tecido dele no app Tecido</button>`;
   const MK=(v=>{if(v&&typeof v==='object')return v;try{const o=JSON.parse(v||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}})(D.config&&D.config.tecSandel);const L=TECV.lista.filter(v=>nrm2(v.cliente)===nrm2(c.nome)&&MK[v.cod]).map(v=>({v,d:dispCompra(v)})).filter(x=>Object.keys(x.d).length);
@@ -924,7 +926,8 @@ function tecMarcas(){const v=D.config&&D.config.tecSandel;if(v&&typeof v==='obje
 let TEC_BUSCA=0;
 function tecAuto(){let pin=null;try{pin=localStorage.getItem('tec_pin')}catch(e){}if(!pin||Date.now()-TEC_BUSCA<120000||Date.now()-TECV.t<120000)return;TEC_BUSCA=Date.now();
   tecCompras().then(()=>{if(TAB==='fila'&&!$('.sheet'))render()}).catch(()=>{})}
-function pedidosTec(){const MK=tecMarcas();return (TECV.lista||[]).filter(v=>MK[v.cod]).map(v=>({v,d:dispCompra(v)})).filter(x=>Object.keys(x.d).length)}
+const ehLogari=v=>/^\s*logari\s*$/i.test(v.cliente||'');
+function pedidosTec(){const MK=tecMarcas();return (TECV.lista||[]).filter(v=>MK[v.cod]||(ehLogari(v)&&v.tipo==='pronta'&&v.data>='2026-12-01')).map(v=>({v,d:dispCompra(v)})).filter(x=>Object.keys(x.d).length)}
 function cortarPedido(cod){const v=(TECV.lista||[]).find(x=>x.cod===cod);if(!v)return;  let c=(D.clientes||[]).find(x=>nrm2(x.nome)===nrm2(v.cliente));
   if(!c){c={id:uid(),nome:v.cliente,tel:'',preco:D.config.preco||0.4,fora:false,chave:chave()};acao('put',{tab:'clientes',rec:c},false)}
   cortarCompra(c.id,cod)}
