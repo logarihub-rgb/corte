@@ -928,7 +928,7 @@ let TEC_BUSCA=0;
 function tecAuto(){let pin=null;try{pin=localStorage.getItem('tec_pin')}catch(e){}if(!pin||Date.now()-TEC_BUSCA<120000||Date.now()-TECV.t<120000)return;TEC_BUSCA=Date.now();
   tecCompras().then(()=>{if(TAB==='fila'&&!$('.sheet'))render()}).catch(()=>{})}
 const ehLogari=v=>/^\s*logari\s*$/i.test(v.cliente||'');
-function pedidosTec(){const MK=tecMarcas();return (TECV.lista||[]).filter(v=>MK[v.cod]||(ehLogari(v)&&v.tipo==='pronta'&&v.data>='2026-12-01')).map(v=>({v,d:dispCompra(v)})).filter(x=>Object.keys(x.d).length)}
+function pedidosTec(){const MK=tecMarcas();return (TECV.lista||[]).filter(v=>MK[v.cod]||((ehLogari(v)&&v.tipo==='pronta'||nrm2(v.cliente)==='thaty')&&v.data>='2026-12-01')).map(v=>({v,d:dispCompra(v)})).filter(x=>Object.keys(x.d).length)}
 function cortarPedido(cod){const v=(TECV.lista||[]).find(x=>x.cod===cod);if(!v)return;  let c=(D.clientes||[]).find(x=>nrm2(x.nome)===nrm2(v.cliente));
   if(!c){c={id:uid(),nome:v.cliente,tel:'',preco:D.config.preco||0.4,fora:false,chave:chave()};acao('put',{tab:'clientes',rec:c},false)}
   cortarCompra(c.id,cod)}
