@@ -428,16 +428,16 @@ function acao(a,p,fechar=true){const it={id:uid(),a,p};FILA.push(it);salvaFila()
 function vFila(){if(!FILA.length)return'';return`<div class="fila"><span>${FILA.length} lançamento${FILA.length>1?'s':''} ${navigator.onLine?'sendo enviado…':'aguardando sinal (já está salvo no celular)'}</span>${navigator.onLine?`<button onclick="processaFila()">Enviar</button>`:''}</div>`}
 
 /* ============ NAVEGAÇÃO ============ */
-const IC={fila:'<svg viewBox="0 0 24 24"><path d="M4 6h12M4 12h16M4 18h9"/><circle cx="20" cy="6" r="1.5"/><circle cx="17" cy="18" r="1.5"/></svg>',hoje:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+const IC={fila:'<svg viewBox="0 0 24 24"><path d="M4 6h12M4 12h16M4 18h9"/><circle cx="20" cy="6" r="1.5"/><circle cx="17" cy="18" r="1.5"/></svg>',hoje:'<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',mais:'<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
  cortes:'<svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M8.1 15.9 20 4"/></svg>',
  clientes:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.6 5.2"/></svg>',
  links:'<svg viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>',caixa:'<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/></svg>'};
 function ir(t){TAB=t;history.pushState({t},'');render();scrollTo(0,0)}
 window.addEventListener('popstate',e=>{if($('.sheet')){close_(true);history.pushState({t:TAB},'');return}TAB=(e.state&&e.state.t)||'hoje';render()});
 function render(){if(!D)return;
-  const tabs=[['hoje','Hoje'],['fila','Fila'],['cortes','Cortes'],['clientes','Clientes']];if(ADM())tabs.push(['caixa','Caixa']);
-  $('#nav').innerHTML=tabs.map(([k,n])=>`<button class="${TAB===k?'on':''}" onclick="ir('${k}')">${IC[k]}${n}</button>`).join('');
-  const V={avisos:vAvisos,assist:vAssist,fila:vFilaCorte,hoje:vHoje,cortes:vCortes,clientes:vClientes,caixa:vCaixa,links:vLinks}[TAB]||vHoje;
+  const tabs=[['hoje','Início'],['fila','Fila'],['cortes','Cortes'],['clientes','Clientes'],['mais','Mais']];
+  $('#nav').innerHTML=tabs.map(([k,n])=>`<button class="${(LGNAV[TAB]||TAB)===k?'on':''}" onclick="ir('${k}')">${IC[k]}${n}</button>`).join('');
+  const V={avisos:vAvisos,assist:vAssist,fila:vFilaCorte,hoje:vHoje,cortes:vCortes,clientes:vClientes,caixa:vCaixa,links:vLinks,mais:vMaisC,config:vConfigC,registro:vRegistro}[TAB]||vHoje;
   $('#main').innerHTML=(DEMO?'<div class="demo">Modo demonstração — os dados ficam só neste aparelho. PINs: 1234 (Manuel), 5678 (sócio), 1111 (equipe).</div>':'')+vFila()+V();
   const fab={fila:['+ Corte','fCorte()'],hoje:['+ Corte','fCorte()'],cortes:['+ Corte','fCorte()'],clientes:['+ Cliente','fCliente()'],caixa:['+ Despesa','fDespesa()']}[TAB];
   const tf=!!(ADM()&&fab);$('#fabw').innerHTML=tf?`<button class="lg-fab" type="button" aria-label="${fab[0]}" onclick="${fab[1]}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><small>${fab[0].replace('+ ','')}</small></button>`:'';document.body.classList.toggle('lg-tem-fab',tf)}
@@ -1224,6 +1224,23 @@ body:has(.sheet) .lg-fab{display:none!important}
 details.lgdet{margin-top:8px}details.lgdet summary{font-size:12.5px;color:var(--mut);cursor:pointer;list-style:none}details.lgdet summary::-webkit-details-marker{display:none}
 @media (prefers-reduced-motion:reduce){.lgst i.on{animation:none}}
 /*/LG2*/
+/* ===== Logari · Configurações e Registro (padrão único) ===== */
+.lgx-c h2.lgx-ct{font:800 24px var(--serif,"Playfair Display",Georgia,serif);margin:4px 2px 4px}
+.lgx-c h3{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:18px 4px 6px;font-weight:600}
+.lgx-c .lgx-g{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.lgx-c .lgx-i{display:flex;align-items:center;gap:12px;min-height:50px;padding:0 14px;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;font-size:15px;width:100%;text-align:left;text-decoration:none;cursor:pointer}
+.lgx-c .lgx-i:first-child{border-top:0}.lgx-c .lgx-i[disabled]{cursor:default;opacity:1}
+.lgx-c .lgx-i>span{flex:1;min-width:0}.lgx-c .lgx-i>em{font-style:normal;color:var(--mut);font-size:14px;text-align:right}
+.lgx-c .lgx-i>i{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-style:normal;font-size:16px;background:#2a2419;flex:none}
+.lgx-c .lgx-i.lgx-p>span{color:var(--bad)}.lgx-c .lgx-i .lgx-bd{background:#b5432c;color:#fff;border-radius:10px;font-size:12px;font-weight:700;padding:1px 7px;margin-left:6px}
+.lgx-c .lgx-sw{width:46px;height:28px;border-radius:14px;background:#3a352d;position:relative;flex:none}.lgx-c .lgx-sw:after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .15s}
+.lgx-c .lgx-sw.lgx-on{background:var(--acc)}.lgx-c .lgx-sw.lgx-on:after{left:21px}
+.lgx-r .lgx-ch{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px}.lgx-r .lgx-ch button{flex:none;min-height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px}
+.lgx-r .lgx-ch button.lgx-on{background:var(--acc);color:var(--acc-ink);border-color:var(--acc)}
+.lgx-r .lgx-d{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:16px 4px 6px;font-weight:600}
+.lgx-r .lgx-l{display:flex;gap:10px;padding:10px 14px;border-top:1px solid var(--line);font-size:14px;line-height:1.35}.lgx-r .lgx-l:first-child{border-top:0}
+.lgx-r .lgx-l time{color:var(--mut);font-variant-numeric:tabular-nums;flex:none;width:42px}.lgx-r .lgx-l b{color:var(--acc);font-weight:600}
+.lgx-r details{margin-top:4px}.lgx-r summary{color:var(--mut);font-size:13px;cursor:pointer}.lgx-r pre{white-space:pre-wrap;word-break:break-word;font-size:12px;color:var(--mut);margin:6px 0 0}
 </style>
 <script>
 // diálogos próprios (o confirm/prompt do celular pode ser bloqueado no app instalado)
@@ -1248,6 +1265,44 @@ if('serviceWorker' in navigator){const tinha=!!navigator.serviceWorker.controlle
   new MutationObserver(()=>document.querySelectorAll('.sheet>div').forEach(prepara)).observe(document.body,{childList:true,subtree:true});
   window.lgToque=()=>{try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}};
 })();
+/* ===== Logari · Configurações e Registro (padrão único) ===== */
+function lgRow(ic,t,dir,on,cls){return `<button type="button" class="lgx-i ${cls||''}" ${on?`onclick="${on}"`:'disabled'}><i>${ic}</i><span>${t}</span>${dir||''}</button>`}
+function lgEhDono(){const u=(typeof D!=='undefined'&&D&&D.user)||{};return !!(u.dono||u.papel==='admin')}
+function lgCfgView(o){o=o||{};const u=(typeof D!=='undefined'&&D&&D.user)||{},dono=lgEhDono();
+  const pend=typeof fila==='function'?fila().length:(typeof FILA!=='undefined'&&FILA?FILA.length:0);
+  const pOn=typeof pushAtivo==='function'&&pushAtivo();const e=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  let h=`<div class="lgx-c"><h2 class="lgx-ct">Configurações</h2><h3>Você</h3><div class="lgx-g">`+lgRow('👤',e(u.nome||'—'),`<em>${dono?'Dono':e(u.papel||u.perfil||'Equipe')}</em>`)+
+    (dono&&o.pessoas?lgRow('🔑','Pessoas e PINs','<em>›</em>',`ir('${o.pessoas}')`):'')+(typeof sair==='function'?lgRow('↩︎','Sair deste celular','','sair()','lgx-p'):'')+`</div>`;
+  if(typeof ativarAvisos==='function'){h+=`<h3>Avisos</h3><div class="lgx-g">`+lgRow('🔔','Notificações',`<b class="lgx-sw ${pOn?'lgx-on':''}" role="switch" aria-checked="${pOn}"></b>`,pOn?'lgAvisosTroca(0)':'lgAvisosTroca(1)')+
+    (pOn&&o.avisos?lgRow('⏰','Escolher avisos e horários','<em>›</em>',`ir('${o.avisos}')`):'')+(pOn&&typeof testarAviso==='function'?lgRow('📨','Mandar aviso de teste','<em>›</em>','testarAviso()'):'')+`</div>`}
+  h+=`<h3>Vértice</h3><div class="lgx-g">`+lgRow('🤖','Conversar com o Vértice','<em>›</em>',"ir('assist')")+`</div>`;
+  h+=`<h3>Este app</h3><div class="lgx-g">`+lgRow('⏳','Esperando internet',`<em>${pend?pend+' lançamento'+(pend>1?'s':''):'Nada pendente'}</em>`)+lgRow('⬇️','Atualizar o app',`<em>${e(o.ver||'')}</em>`,'lgAtualizar()')+`</div>`;
+  return h+(o.extra||'')+`</div>`}
+async function lgAvisosTroca(on){try{on?await ativarAvisos():await desativarAvisos()}catch(e){}render()}
+async function lgAtualizar(){try{const r=await navigator.serviceWorker.getRegistration();if(r)await r.update();const ks=await caches.keys();await Promise.all(ks.filter(k=>!/cfg|auth/.test(k)).map(k=>caches.delete(k)))}catch(e){}location.reload()}
+function lgMaisView(itens){const e=s=>String(s==null?'':s);return `<div class="lgx-c"><h2 class="lgx-ct">Mais</h2>`+itens.map(g=>g.filter(Boolean)).filter(g=>g.length).map(g=>`<div class="lgx-g" style="margin-top:12px">`+g.map(([ic,t,on,bd])=>lgRow(ic,e(t)+(bd?`<span class="lgx-bd">${bd}</span>`:''),'<em>›</em>',on)).join('')+`</div>`).join('')+`</div>`}
+/* Registro: quem fez o quê */
+let RG=null,RGP='';
+const RG_N={salvarPedido:'Salvou pedido',registrarEntrega:'Registrou entrega',pagamentoVenda:'Lançou pagamento',novaRetirada:'Nova retirada',retiradaPaga:'Retirada paga',pedidoFornecedor:'Pedido ao fornecedor',receberFornecedor:'Recebeu do fornecedor',lancarCredito:'Lançou crédito',pagarNota:'Pagou nota',salvarCliente:'Salvou cliente',salvarNF:'Salvou NF',salvarExtras:'Salvou extras',recalcular:'Recalculou',excluirPedido:'Excluiu pedido',excluirRetirada:'Excluiu retirada',excluirPedidoFornecedor:'Excluiu pedido ao fornecedor',encerrarFornecedor:'Encerrou fornecedor',excluirEmpresa:'Excluiu empresa',nfRegistrar:'Registrou NF',nfRecebido:'NF recebida',nfRepasse:'Repasse da NF',nfSaldoInicial:'Saldo inicial da NF',prazoEntrega:'Mudou prazo de entrega',foraProjecao:'Mudou projeção',foto:'Enviou foto',cfg:'Mudou configuração',del:'Excluiu'};
+const rgNome=a=>RG_N[a]||String(a||'').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase());
+function lgAbreRegistro(){RG=null;RGP='';ir('registro')}
+function vRegistro(){const e=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  if(!RG){call('registro',{},true).then(j=>{RG=j.r||j.registro||[];if(TAB==='registro')render()}).catch(x=>{RG={erro:x.message};if(TAB==='registro')render()});return '<div class="lgx-r"><h2 style="font:800 24px var(--serif,Georgia,serif);margin:4px 2px 2px">Registro</h2><p class="mut" style="margin:0 2px">Carregando…</p></div>'}
+  let h='<div class="lgx-r"><h2 style="font:800 24px var(--serif,Georgia,serif);margin:4px 2px 2px">Registro</h2><p class="mut" style="margin:0 2px 10px">Quem lançou, mudou ou apagou, do mais novo pro mais antigo.</p>';
+  if(RG.erro)return h+`<div class="card">${e(RG.erro)}</div></div>`;
+  if(!RG.length)return h+'<div class="card"><b>Nada registrado ainda</b><p class="mut" style="margin:6px 0 0">A partir de agora, cada lançamento, alteração e exclusão aparece aqui com o nome de quem fez.</p></div></div>';
+  const ps=[...new Set(RG.map(x=>x.pessoa))];
+  h+=`<div class="lgx-ch"><button class="${RGP?'':'lgx-on'}" onclick="RGP='';render()">Todos</button>${ps.map(p=>`<button class="${RGP===p?'lgx-on':''}" onclick="RGP=${e(JSON.stringify(p))};render()">${e(p)}</button>`).join('')}</div>`;
+  const L=RG.filter(x=>!RGP||x.pessoa===RGP);let dia='',bloco='';const fecha=()=>{if(bloco){h+=`<div class="card" style="padding:0">${bloco}</div>`;bloco=''}};
+  L.slice(0,300).forEach(x=>{const d=new Date(x.d);const dk=isNaN(d)?'':d.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'});
+    if(dk!==dia){fecha();dia=dk;h+=`<div class="lgx-d">${e(dk)}</div>`}
+    let det='';try{const o=JSON.parse(x.det||'{}');det=Object.entries(o).map(([k,v])=>k+': '+v).join('\n')}catch(_){det=x.det||''}
+    bloco+=`<div class="lgx-l"><time>${isNaN(d)?'':d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</time><div><b>${e(x.pessoa)}</b> · ${e(rgNome(x.acao))}${x.item?' · '+e(x.item):''}${det?`<details><summary>Detalhes</summary><pre>${e(det)}</pre></details>`:''}</div></div>`});
+  fecha();return h+'</div>'}
+
+const LGNAV={caixa:'mais',links:'mais',config:'mais',registro:'mais',avisos:'mais'};
+function vMaisC(){const a=ADM();return lgMaisView([[a&&['💰','Caixa',"ir('caixa')"],a&&['🔗','Links dos clientes',"ir('links')"]],[['🔔','Avisos',"ir('avisos')"],['🤖','Vértice',"ir('assist')"],a&&['🕘','Registro (quem fez o quê)','lgAbreRegistro()']],[['⚙️','Configurações',"ir('config')"]]])}
+function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v43'})}
 </script>
 </body>
 </html>
