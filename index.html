@@ -397,7 +397,8 @@ function voltaPortal(){const h=$('header');if(!h||$('#vpt'))return;const b=docum
 
 /* ---------- ATUALIZAÇÃO DENTRO DO APP ---------- */
 const VER='corte-v20';
-async function checaVersao(){try{const t=await (await fetch('sw.js?x='+Date.now(),{cache:'no-store'})).text();const m=t.match(/corte-v(\d+)/);if(m&&+m[1]>+VER.split('v')[1])mostraUpd()}catch(e){}}
+// só pede ao navegador para procurar versão nova; quando ela entra, o app recarrega sozinho (controllerchange)
+async function checaVersao(){try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}const b=$('#upd');b&&b.remove()}
 function mostraUpd(){if($('#upd'))return;const b=document.createElement('div');b.id='upd';b.innerHTML='<span>Nova versão do app disponível</span><button onclick="atualizaApp()">Atualizar</button>';document.body.appendChild(b)}
 async function atualizaApp(){const b=$('#upd');if(b)b.querySelector('span').textContent='Atualizando…';try{const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('corte-')).map(k=>caches.delete(k)));const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}location.reload()}
 addEventListener('load',()=>setTimeout(checaVersao,1500));document.addEventListener('visibilitychange',()=>{if(!document.hidden)checaVersao()});
