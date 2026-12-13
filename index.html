@@ -929,7 +929,7 @@ let TEC_BUSCA=0;
 function tecAuto(){let pin=null;try{pin=localStorage.getItem('tec_pin')}catch(e){}if(!pin||Date.now()-TEC_BUSCA<120000||Date.now()-TECV.t<120000)return;TEC_BUSCA=Date.now();
   tecCompras().then(()=>{if(TAB==='fila'&&!$('.sheet'))render()}).catch(()=>{})}
 const ehLogari=v=>/^\s*logari\s*$/i.test(v.cliente||'');
-function pedidosTec(){const MK=tecMarcas();return (TECV.lista||[]).filter(v=>MK[v.cod]||(nrm2(v.cliente)==='thaty'&&v.data>='2026-12-01')).map(v=>({v,d:dispCompra(v)})).filter(x=>Object.keys(x.d).length)}
+function pedidosTec(){const MK=tecMarcas();return (TECV.lista||[]).filter(v=>MK[v.cod]).map(v=>({v,d:dispCompra(v)})).filter(x=>Object.keys(x.d).length)}
 function cortarPedido(cod){const v=(TECV.lista||[]).find(x=>x.cod===cod);if(!v)return;  let c=(D.clientes||[]).find(x=>nrm2(x.nome)===nrm2(v.cliente));
   if(!c){c={id:uid(),nome:v.cliente,tel:'',preco:D.config.preco||0.4,fora:false,chave:chave()};acao('put',{tab:'clientes',rec:c},false)}
   cortarCompra(c.id,cod)}
@@ -1303,7 +1303,7 @@ function vRegistro(){const e=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':
 
 const LGNAV={caixa:'mais',links:'mais',config:'mais',registro:'mais',avisos:'mais'};
 function vMaisC(){const a=ADM();return lgMaisView([[a&&['💰','Caixa',"ir('caixa')"],a&&['🔗','Links dos clientes',"ir('links')"]],[['🔔','Avisos',"ir('avisos')"],['🤖','Vértice',"ir('assist')"],a&&['🕘','Registro (quem fez o quê)','lgAbreRegistro()']],[['⚙️','Configurações',"ir('config')"]]])}
-function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v45'})}
+function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v46'})}
 </script>
 </body>
 </html>
