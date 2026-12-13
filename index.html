@@ -797,7 +797,7 @@ async function etiquetas(id){const c=corteDe(id),k=calc(c),cl=cliDe(c.cli);loadi
 
 /* ============ CLIENTES ============ */
 function vClientes(){const L=(D.clientes||[]).slice().sort((a,b)=>a.nome.localeCompare(b.nome));
-  const lk=`<button class="btn sec" style="margin:0 0 12px" onclick="ir('links')">Links dos clientes ›</button>`;
+  const lk=`<div class="row" style="gap:8px;margin:0 0 12px"><button class="btn" style="margin:0;flex:1" onclick="fCliente()">+ Novo cliente</button><button class="btn sec" style="margin:0;flex:1" onclick="ir('links')">Links dos clientes ›</button></div>`;
   if(!L.length)return lk+'<div class="empty">Nenhum cliente ainda</div>';
   return lk+L.map(c=>{const cs=D.cortes.filter(x=>x.cli===c.id),ks=cs.map(calc),pc=ks.reduce((s,k)=>s+k.total,0),sd=ks.filter(k=>k.valor>0).reduce((s,k)=>s+Math.max(0,k.saldo),0);
     return`<button class="item" onclick="detCliente('${c.id}')"><div class="row sp"><b>${esc(c.nome)}</b>${ADM()&&sd>0.01?`<span class="pill warn">a receber ${brl(sd)}</span>`:''}</div>
@@ -1303,7 +1303,7 @@ function vRegistro(){const e=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':
 
 const LGNAV={caixa:'mais',links:'mais',config:'mais',registro:'mais',avisos:'mais'};
 function vMaisC(){const a=ADM();return lgMaisView([[a&&['💰','Caixa',"ir('caixa')"],a&&['🔗','Links dos clientes',"ir('links')"]],[['🔔','Avisos',"ir('avisos')"],['🤖','Vértice',"ir('assist')"],a&&['🕘','Registro (quem fez o quê)','lgAbreRegistro()']],[['⚙️','Configurações',"ir('config')"]]])}
-function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v46'})}
+function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v47'})}
 </script>
 </body>
 </html>
