@@ -426,20 +426,27 @@ addEventListener('appinstalled',()=>{BIP=null;const b=$('#inst');b&&b.remove();t
 function mostraInst(){if($('#inst'))return;const b=document.createElement('div');b.id='inst';b.innerHTML='<span>Instale o Corte como app</span><button onclick="instala()">Instalar</button><button class="x" onclick="this.parentNode.remove()">✕</button>';document.body.appendChild(b)}
 async function instala(){if(!BIP)return;BIP.prompt();try{await BIP.userChoice}catch(e){}BIP=null;const b=$('#inst');b&&b.remove()}
 function abrir(){$('#login').style.display='none';$('#app').style.display='block';if(getStore('cor_push')==='1')cfgSW();history.replaceState({t:TAB},'')}
-let RAW=null;
+let RAW=null,ULT=0,AGS=0;
+const AK=()=>'cor_arq_'+PIN;
+function arqLocal(){try{return JSON.parse(getStore(AK())||'null')}catch(e){return null}}
 async function carregar(force){if(CARR)return;CARR=true;sync(true);if(!D)loading(true);
-  try{const r=await call('dados',{},true);RAW=r.data;store(CK(),JSON.stringify(RAW));monta();render();if(force)toast('Atualizado')}
+  try{const ar=arqLocal(),r=await call('dados',{v:force||!RAW?'':(getStore('cor_v_'+PIN)||''),av:ar?ar.v:''},true);ULT=Date.now();
+    if(r.arq){store(AK(),JSON.stringify({v:r.av,L:r.arq}))}
+    if(!r.same&&r.data){RAW=r.data;store(CK(),JSON.stringify(RAW));if(r.v)store('cor_v_'+PIN,r.v);monta();render()}
+    if(force)toast('Atualizado')}
   catch(e){if(/PIN/.test(e.message)){store('cor_pin');store(CK());location.reload();return}if(!D)toast(e.message);else if(force)toast('Sem sinal — usando os dados do celular')}
   finally{CARR=false;loading(false);sync(FILA.length>0);if(FILA.length)processaFila()}}
 function setD(d){RAW=d;monta();render()}
-function monta(){D=JSON.parse(JSON.stringify(RAW));D.config=D.config||{};FILA.forEach(it=>{try{opera(D,it.a,it.p)}catch(e){}});
+function monta(){D=JSON.parse(JSON.stringify(RAW));D.config=D.config||{};D.cortes=D.cortes||[];const ar=arqLocal();if(ar&&ar.L&&ar.L.length){const tem=new Set(D.cortes.map(c=>c.id));ar.L.forEach(c=>{if(!tem.has(c.id))D.cortes.push(c)})}FILA.forEach(it=>{try{opera(D,it.a,it.p)}catch(e){}});
   $('#sub').textContent=(D.user?D.user.nome:'')+(DEMO?' · demonstração':'')+' ▾';if(D.user)guardaConta(PIN,D.user)}
 const ADM=()=>D&&D.user&&D.user.papel==='admin';
 function salvaFila(){store('cor_fila_'+PIN,JSON.stringify(FILA))}
-async function processaFila(){if(ENV||!FILA.length)return;ENV=true;sync(true);
+async function processaFila(){if(ENV||!FILA.length)return;ENV=true;sync(true);let falhou=false;
   while(FILA.length){const it=FILA[0];let r;try{r=await call(it.a,Object.assign({},it.p,{_id:it.id}),true)}catch(e){if(/Sem conexão/.test(e.message))break;r={ok:false,erro:e.message}}
-    FILA.shift();salvaFila();if(!r.ok)toast('Não salvou: '+r.erro)}
-  ENV=false;sync(FILA.length>0);if(!FILA.length)carregar()}
+    FILA.shift();salvaFila();if(!r.ok){falhou=true;toast('Não salvou: '+r.erro)}else aplicaRaw(it)}
+  ENV=false;sync(FILA.length>0);if(!FILA.length){if(RAW){store(CK(),JSON.stringify(RAW));store('cor_v_'+PIN)}clearTimeout(AGS);if(falhou){carregar();return}AGS=setTimeout(()=>{if(!FILA.length&&!ENV)carregar()},20000)}}
+// o servidor já gravou: aplica o mesmo lançamento nos dados do celular (mesmas regras do servidor), sem baixar tudo de novo
+function aplicaRaw(it){if(!RAW)return;try{let db=RAW;if(it.p&&it.p.tab==='cortes'&&!RAW.cortes.some(c=>c.id===(it.p.rec?it.p.rec.id:it.p.id))&&it.a!=='put'){const ar=arqLocal();if(ar&&ar.L&&ar.L.some(c=>c.id===it.p.id)){opera({cortes:ar.L},it.a,it.p);store(AK(),JSON.stringify(ar));return}}opera(db,it.a,it.p)}catch(e){}}
 window.addEventListener('online',()=>{if(FILA.length)processaFila();else if(D)carregar()});
 function acao(a,p,fechar=true){const it={id:uid(),a,p};FILA.push(it);salvaFila();if(fechar)close_();monta();render();if(SHEETFN)SHEETFN();
   toast(navigator.onLine?'Salvo':'Salvo no celular · envia quando tiver sinal');processaFila()}
@@ -506,7 +513,7 @@ async function marca(id,e,t){const c=corteDe(id);if(!c)return;
   if(e==='contagem')return fFolhas(id,1);
   const st=etSt(c,e);if(t==='i'&&(st.on||st.ok))return;if(t==='f'&&!st.on)return;
   if(e==='corte'&&t==='i'&&c.compra){let v=(TECV.lista||[]).find(x=>x.cod===c.compra);
-    if(!v||!v.pago){try{await tecCompras();v=(TECV.lista||[]).find(x=>x.cod===c.compra)}catch(er){}}
+    if(!v||!v.pago){try{loading(true,'Conferindo o pagamento no app Tecido…');await tecCompras();v=(TECV.lista||[]).find(x=>x.cod===c.compra)}catch(er){}finally{loading(false)}}
     if(!v)return toast('Não deu para conferir o pagamento no app Tecido. Tente de novo com internet.');
     if(!v.pago)return toast('Corte não autorizado: o cliente ainda não pagou o tecido ('+c.compra+').')}
   acao('push',{tab:'cortes',id,campo:'log',item:{id:uid(),e,t,em:new Date().toISOString(),por:D.user.nome}},false);snackDesf(id,e,ETN[e].split(' ')[0]+(t==='f'?' finalizado':' iniciado'))}
@@ -586,8 +593,11 @@ async function excluiCorte(id){const c=corteDe(id);if(!await pergunta(`Excluir o
 /* ============ FOTOS ============ */
 const FOTOS={};
 function reduzir(file,M=1400,q=.8){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const sc=Math.min(1,M/Math.max(img.width,img.height));const cv=document.createElement('canvas');cv.width=Math.round(img.width*sc);cv.height=Math.round(img.height*sc);cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);URL.revokeObjectURL(img.src);res(cv.toDataURL('image/jpeg',q))};img.onerror=rej;img.src=URL.createObjectURL(file)})}
-async function sobeFoto(b64){const r=await call('foto',{b64},true);FOTOS[r.id]=b64;return r.id}
-async function getFoto(id){if(!id)return'';if(FOTOS[id])return FOTOS[id];try{const r=await call('fotoGet',{id,chave:PORTAL||''},true);if(r.b64)FOTOS[id]=r.b64;return r.b64||''}catch(e){return''}}
+const FCX='https://sandel.local/foto/';
+async function fotoGuarda(id,b){try{const c=await caches.open('cor-fotos');await c.put(FCX+id,new Response(b))}catch(e){}}
+async function fotoLocal(id){try{const c=await caches.open('cor-fotos'),r=await c.match(FCX+id);return r?await r.text():''}catch(e){return''}}
+async function sobeFoto(b64){const r=await call('foto',{b64},true);FOTOS[r.id]=b64;fotoGuarda(r.id,b64);return r.id}
+async function getFoto(id){if(!id)return'';if(FOTOS[id])return FOTOS[id];const l=await fotoLocal(id);if(l){FOTOS[id]=l;return l}try{const r=await call('fotoGet',{id,chave:PORTAL||''},true);if(r.b64){FOTOS[id]=r.b64;fotoGuarda(id,r.b64)}return r.b64||''}catch(e){return''}}
 function carregaFotos(){document.querySelectorAll('img[data-foto]').forEach(async im=>{const b=await getFoto(im.dataset.foto);if(b)im.src=b})}
 function verImg(b,tit){const w=document.createElement('div');w.className='zv';w.innerHTML=`<div class="zh"><span>${esc(tit||'')}</span><button onclick="this.closest('.zv').remove()">✕</button></div><div class="zs"><img src="${b}" onclick="this.classList.toggle('z')"></div><div class="zt">Toque na foto para ampliar</div>`;document.body.appendChild(w)}
 function titFoto(c){if(!c)return'';const cl=cliDe(c.cli)||{};return[c.cod,cl.nome||c._nnome,dbr(c.data)].filter(Boolean).join(' · ')}
@@ -976,13 +986,17 @@ document.addEventListener('focusin',e=>{const t=e.target;if(t.tagName!=='INPUT'|
   if(num(t.value)===0)t.value='';else setTimeout(()=>{try{t.select();t.setSelectionRange(0,t.value.length)}catch(_){}},0)});
 document.addEventListener('focusout',e=>{const t=e.target;if(t.tagName==='INPUT'&&t.closest('.step')&&t.value==='')t.value='0'});
 /* ============ INÍCIO ============ */
-(function(){const q=new URLSearchParams(location.search),c=q.get('c');
+/* começa só depois de o app inteiro carregar: antes, com dados salvos no celular, a tela quebrava (LGNAV ainda não existia) e o app ficava esperando o servidor duas vezes */
+function inicia(){const q=new URLSearchParams(location.search),c=q.get('c');
   if(c){portal(c);if(q.get('v'))voltaPortal();return}
   if(DEMO)$('#ldemo').textContent='Demonstração: PIN 1234 (Manuel), 5678 (sócio) ou 1111 (equipe)';
-  const p=getStore('cor_pin');const lgL=p?[]:lgPins();(async()=>{if(p){$('#pin').value=p;entrar();return}for(const q of lgL){$('#pin').value=q;await entrar();if(getStore('cor_pin'))return}$('#pin').value='';const le=$('#lerr');if(le)le.textContent=''})();})();
+  const p=getStore('cor_pin');const lgL=p?[]:lgPins().filter(x=>/^t:/.test(x)).slice(0,3);(async()=>{if(p){$('#pin').value=p;entrar();return}
+    if(lgL.length){const le=$('#lerr');if(le)le.textContent='Entrando…';const ok=await Promise.any(lgL.map(q=>fetch(API,{method:'POST',body:JSON.stringify({pin:q,action:'login',p:{}})}).then(r=>r.json()).then(j=>{if(!j||!j.ok)throw 0;return q}))).catch(()=>null);if(le)le.textContent='';if(ok){$('#pin').value=ok;entrar();return}}
+    $('#pin').value=''})();}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',inicia);else setTimeout(inicia,0);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 setInterval(()=>{if(D&&!$('.sheet')&&TAB==='hoje'&&document.visibilityState==='visible')render()},60000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&D&&!PORTAL)carregar()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&D&&!PORTAL&&Date.now()-ULT>20000)carregar()});
 
 /* ---------- AVISOS NO CELULAR ---------- */
 const b64bin=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');s+='='.repeat((4-s.length%4)%4);return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
