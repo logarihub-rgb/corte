@@ -178,7 +178,7 @@ input,select,textarea{font-size:17px!important;min-height:46px;border-radius:12p
   <p id="ldemo" class="hint"></p>
 </div>
 <div id="app" style="display:none">
-  <header><div><h1 id="htit">Sandel</h1><small id="sub" onclick="contas()" style="cursor:pointer"></small><span id="sync" class="sync"></span></div><div><button class="hb mas" aria-label="Assistente" onclick="ir('assist')"><i id="masc"></i></button><button class="hb" aria-label="Avisos" onclick="ir('avisos')">🔔</button><button onclick="carregar(true)">↻</button></div></header>
+  <header><div><h1 id="htit">Sandel</h1><small id="sub" onclick="contas()" style="cursor:pointer"></small><span id="sync" class="sync"></span></div><div><button class="hb mas" aria-label="Vértice" onclick="ir('assist')"><i id="masc"></i></button><button id="hbusca" class="hb" aria-label="Buscar e ver todas as telas" onclick="abrirBusca()">🔍 Buscar</button><button aria-label="Atualizar" title="Atualizar" onclick="carregar(true)">↻</button></div></header>
   <main id="main"></main>
   <nav id="nav"></nav>
   <div id="fabw"></div>
@@ -463,13 +463,13 @@ const IC={fila:'<svg viewBox="0 0 24 24"><path d="M4 6h12M4 12h16M4 18h9"/><circ
  cortes:'<svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M8.1 15.9 20 4"/></svg>',
  clientes:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.6 5.2"/></svg>',
  links:'<svg viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>',caixa:'<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/></svg>'};
-function ir(t){TAB=t;history.pushState({t},'');render();scrollTo(0,0)}
+function ir(t,v){if(!v&&t!==TAB)DE[t]=TAB;TAB=t;history.pushState({t},'');render();scrollTo(0,0)}
 window.addEventListener('popstate',e=>{if($('.sheet')){close_(true);history.pushState({t:TAB},'');return}TAB=(e.state&&e.state.t)||'hoje';render()});
 function render(){if(!D)return;
   const tabs=[['hoje','Início'],['fila','Fila'],['cortes','Cortes'],['clientes','Clientes'],['mais','Mais']];
-  $('#nav').innerHTML=tabs.map(([k,n])=>`<button class="${(LGNAV[TAB]||TAB)===k?'on':''}" onclick="ir('${k}')">${IC[k]}${n}</button>`).join('');
+  const aba=ABAS.includes(TAB)?TAB:ABAS.includes(DE[TAB])?DE[TAB]:(LGNAV[TAB]||TAB);$('#nav').innerHTML=tabs.map(([k,n])=>`<button class="${aba===k?'on':''}" onclick="ir('${k}')">${IC[k]}${n}</button>`).join('');
   const V={avisos:vAvisos,assist:vAssist,fila:vFilaCorte,hoje:vHoje,cortes:vCortes,clientes:vClientes,caixa:vCaixa,links:vLinks,mais:vMaisC,config:vConfigC,registro:vRegistro}[TAB]||vHoje;
-  $('#main').innerHTML=(DEMO?'<div class="demo">Modo demonstração — os dados ficam só neste aparelho. PINs: 1234 (Manuel), 5678 (sócio), 1111 (equipe).</div>':'')+vFila()+V();
+  $('#main').innerHTML=(DEMO?'<div class="demo">Modo demonstração — os dados ficam só neste aparelho. PINs: 1234 (Manuel), 5678 (sócio), 1111 (equipe).</div>':'')+vFila()+crumb()+V();
   const fab={fila:['+ Corte','fCorte()'],hoje:['+ Corte','fCorte()'],cortes:['+ Corte','fCorte()'],clientes:['+ Cliente','fCliente()'],caixa:['+ Despesa','fDespesa()']}[TAB];
   const tf=!!(ADM()&&fab);$('#fabw').innerHTML=tf?`<button class="lg-fab" type="button" aria-label="${fab[0]}" onclick="${fab[1]}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><small>${fab[0].replace('+ ','')}</small></button>`:'';document.body.classList.toggle('lg-tem-fab',tf)}
 let SHEETFN=null;
@@ -496,11 +496,10 @@ function vHoje(){const at=ordena(D.cortes.filter(c=>!c.retirado));
   const ocs=at.filter(c=>pendOc(c).length),and=at.filter(c=>!pendOc(c).length&&proxima(c)),pr=at.filter(c=>!pendOc(c).length&&!proxima(c));
   let h='';
   const hj=D.cortes.filter(c=>c.data===hoje()),pcH=hj.reduce((s,c)=>s+calc(c).total,0);
-  h+=(window.lgSaudacao?lgSaudacao(D.user.nome):'')+`<div class="lg-sub">${ocs.length?ocs.length+' esperando o cliente · ':''}${pr.length} pronto${pr.length!==1?'s':''} para retirar</div><div class="hero"><div class="hl">Cortes em produção</div><div class="num">${and.length}</div><div class="sub">${n0(pcH)} peças cortadas hoje</div></div>`;
-  if(ADM()){const ar=D.cortes.map(c=>calc(c)).filter(k=>k.saldo>0.01&&k.valor>0).reduce((s,k)=>s+k.saldo,0);if(ar>0)h+=`<div class="card alert row sp" onclick="ir('caixa')"><span>A receber dos cortes</span><b class="mid">${brl(ar)}</b></div>`}
-  if(ocs.length)h+=`<div class="k" style="margin:14px 0 6px">⚠ Ocorrências aguardando o cliente</div>`+ocs.map(c=>cardCorte(c)).join('');
+  h+=(window.lgSaudacao?lgSaudacao(D.user.nome):'')+(ADM()?`<button class="lg-busca" onclick="abrirBusca()"><span>🔍</span>Buscar tela, cliente ou corte…</button>`+precisaHTML(ocs,pr):`<div class="lg-sub">${ocs.length?ocs.length+' esperando o cliente · ':''}${pr.length} pronto${pr.length!==1?'s':''} para retirar</div>`)+`<div class="hero"><div class="hl">Cortes em produção</div><div class="num">${and.length}</div><div class="sub">${n0(pcH)} peças cortadas hoje</div></div>`;
+  if(ocs.length)h+=`<div class="k" id="hj-oc" style="margin:14px 0 6px">⚠ Ocorrências aguardando o cliente</div>`+ocs.map(c=>cardCorte(c)).join('');
   h+=`<div class="k" style="margin:14px 0 6px">Em produção</div>`+(and.length?and.map(c=>cardCorte(c)).join(''):'<div class="empty">Nenhum corte em andamento</div>');
-  if(pr.length)h+=`<div class="k" style="margin:14px 0 6px">Prontos para retirar</div>`+pr.map(c=>cardCorte(c)).join('');
+  if(pr.length)h+=`<div class="k" id="hj-pr" style="margin:14px 0 6px">Prontos para retirar</div>`+pr.map(c=>cardCorte(c)).join('');
   return h}
 /* ============ VIEW: CORTES ============ */
 let FC={f:'ativos',q:''};
@@ -878,7 +877,7 @@ function salvaCli(id){const nm=$('#cn').value.trim();if(!nm)return toast('Nome')
 /* ============ LINKS DOS CLIENTES (acompanhar em tempo real) ============ */
 let LKC='';
 function vLinks(){const C=[...(D.clientes||[])].sort((a,b)=>(a.nome||'').localeCompare(b.nome||''));
-  let h=`<h2 style="margin:4px 0 2px">Link do cliente</h2><div class="mut" style="margin-bottom:12px">Cada cliente vê só os cortes dele, com as etapas em tempo real.</div>
+  let h=`<div class="mut" style="margin-bottom:12px">Cada cliente vê só os cortes dele, com as etapas em tempo real.</div>
   <select id="lkc" onchange="LKC=this.value;render()" style="width:100%"><option value="">Selecione o cliente…</option>${C.map(c=>`<option value="${c.id}" ${c.id===LKC?'selected':''}>${esc(c.nome)}</option>`).join('')}</select>`;
   const c=LKC&&cliDe(LKC);
   if(c){if(!c.chave){h+=`<div class="card" style="margin-top:12px"><div class="mut">Este cliente ainda não tem link.</div><button class="btn" style="margin-top:10px" onclick="geraLink('${c.id}')">Gerar link</button></div>`}
@@ -904,7 +903,8 @@ function vCaixa(){const[a,b]=faixa(),inR=d=>d&&d>=a&&d<=b,cfg=D.config;
   const titulo=CX.m==='dia'?dbrY(a):CX.m==='semana'?dbr(a)+' a '+dbr(b):['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'][+a.slice(5,7)-1]+' '+a.slice(0,4);
   const dias={};pags.forEach(p=>{(dias[p.data]=dias[p.data]||{r:0,d:0}).r+=+p.valor||0});des.forEach(x=>{(dias[x.data]=dias[x.data]||{r:0,d:0}).d+=+x.valor||0});
   const ar=D.cortes.map(c=>({c,k:calc(c)})).filter(x=>x.k.saldo>0.01&&x.k.valor>0).sort((p,q)=>(p.c.data||'').localeCompare(q.c.data||''));
-  return`<div class="chips">${[['dia','Dia'],['semana','Semana'],['mes','Mês']].map(([k,n])=>`<button class="${CX.m===k?'on':''}" onclick="CX.m='${k}';render()">${n}</button>`).join('')}</div>
+  return`<div class="chips" aria-label="Ir para">${[['cx-rec','A receber'],['cx-pag','Recebimentos'],['cx-desp','Despesas'],['cx-aj','Ajustes do corte']].map(([i,n])=>`<button onclick="irA('caixa','${i}')">${n} ↓</button>`).join('')}</div>
+  <div class="chips">${[['dia','Dia'],['semana','Semana'],['mes','Mês']].map(([k,n])=>`<button class="${CX.m===k?'on':''}" onclick="CX.m='${k}';render()">${n}</button>`).join('')}</div>
   <div class="row sp" style="margin-bottom:10px"><button class="btn sm sec" onclick="anda(-1)">‹</button><b class="mid">${titulo}</b><button class="btn sm sec" onclick="anda(1)">›</button></div>
   <div class="card"><div class="k">Resultado (recebido − despesas)</div><div class="big" style="color:${res<0?'var(--bad)':'var(--acc)'}">${brl(res)}</div>
    <div class="grid2" style="margin-top:10px"><div><div class="k">Manuel</div><b class="mid">${brl(res/2)}</b></div><div><div class="k">${esc(cfg.socio||'Sócio')}</div><b class="mid">${brl(res/2)}</b></div></div></div>
@@ -912,10 +912,10 @@ function vCaixa(){const[a,b]=faixa(),inR=d=>d&&d>=a&&d<=b,cfg=D.config;
   <div class="hint" style="margin:6px 0 10px">Faturado no período (cortes feitos): ${brl(kf.reduce((s,k)=>s+k.valor,0))}</div>
   ${CX.m!=='dia'&&Object.keys(dias).length?(()=>{const ds=[];for(let d=a;d<=b&&ds.length<62;d=dstr(new Date(new Date(d+'T12:00').getTime()+864e5)))ds.push(d);return`<div class="card"><div class="row sp"><span class="k">Recebido por dia</span><span class="mut" style="font-size:11.5px">toque numa barra</span></div>${lgBarras(ds.map(d=>Math.round((dias[d]||{r:0}).r)),{lab:i=>CX.m==='semana'?DSF[new Date(ds[i]+'T12:00').getDay()]:dbr(ds[i]).slice(0,5),tit:i=>dbr(ds[i])+(dias[ds[i]]&&dias[ds[i]].d?' · despesas '+brl(dias[ds[i]].d):''),fmt:v=>brl(v),fmtCurto:v=>v>=1000?(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+'k':n0(v),fd:i=>!util(new Date(ds[i]+'T12:00'))})}<details class="lgdet"><summary>Ver dia a dia ›</summary><table><tr><th>Dia</th><th>Recebido</th><th>Despesas</th><th>Resultado</th></tr>${Object.keys(dias).sort().map(d=>`<tr onclick="CX.m='dia';CX.ref='${d}';render()"><td>${dbr(d)}</td><td>${brl(dias[d].r)}</td><td>${brl(dias[d].d)}</td><td><b>${brl(dias[d].r-dias[d].d)}</b></td></tr>`).join('')}</table></details></div>`})():''}
   <button class="btn sec" onclick="diaria()">Lançar diária da equipe de hoje (${brl(cfg.diaria||400)})</button>
-  <div class="k" style="margin:16px 0 6px">Recebimentos</div>${pags.length?pags.sort((p,q)=>q.data.localeCompare(p.data)).map(p=>`<div class="lin" onclick="detCorte('${p.cid}')"><span>${dbr(p.data)} · ${esc(p.cod)} · ${esc(p.cli)} <span class="mut">${esc(p.forma||'')}</span></span><b>${brl(p.valor)}</b></div>`).join(''):'<div class="mut">Nenhum</div>'}
-  <div class="k" style="margin:16px 0 6px">Despesas</div>${des.length?des.sort((p,q)=>q.data.localeCompare(p.data)).map(x=>`<div class="lin"><span>${dbr(x.data)} · ${esc(x.tipo)}${x.desc?' · '+esc(x.desc):''}</span><span class="row"><b>${brl(x.valor)}</b><button class="x" onclick="(async()=>{if(await pergunta('Apagar despesa?'))acao('del',{tab:'despesas',id:'${x.id}'},false)})()">×</button></span></div>`).join(''):'<div class="mut">Nenhuma</div>'}
-  <div class="k" style="margin:16px 0 6px">A receber (todos os cortes)</div>${ar.length?ar.map(x=>`<div class="lin" onclick="detCorte('${x.c.id}')"><span>${esc(x.c.cod)} · ${esc(cliDe(x.c.cli).nome)} <span class="pill ${x.c.retirado?'bad':'pe'}">${x.c.retirado?'retirado':status(x.c).t}</span></span><b>${brl(x.k.saldo)}</b></div>`).join(''):'<div class="mut">Tudo recebido</div>'}
-  <h3 style="margin:22px 0 6px;font:700 13px var(--serif);color:var(--acc);letter-spacing:1px">AJUSTES</h3>
+  <div class="k" id="cx-pag" style="margin:16px 0 6px">Recebimentos</div>${pags.length?pags.sort((p,q)=>q.data.localeCompare(p.data)).map(p=>`<div class="lin" onclick="detCorte('${p.cid}')"><span>${dbr(p.data)} · ${esc(p.cod)} · ${esc(p.cli)} <span class="mut">${esc(p.forma||'')}</span></span><b>${brl(p.valor)}</b></div>`).join(''):'<div class="mut">Nenhum</div>'}
+  <div class="k" id="cx-desp" style="margin:16px 0 6px">Despesas</div>${des.length?des.sort((p,q)=>q.data.localeCompare(p.data)).map(x=>`<div class="lin"><span>${dbr(x.data)} · ${esc(x.tipo)}${x.desc?' · '+esc(x.desc):''}</span><span class="row"><b>${brl(x.valor)}</b><button class="x" onclick="(async()=>{if(await pergunta('Apagar despesa?'))acao('del',{tab:'despesas',id:'${x.id}'},false)})()">×</button></span></div>`).join(''):'<div class="mut">Nenhuma</div>'}
+  <div class="k" id="cx-rec" style="margin:16px 0 6px">A receber (todos os cortes)</div>${ar.length?ar.map(x=>`<div class="lin" onclick="detCorte('${x.c.id}')"><span>${esc(x.c.cod)} · ${esc(cliDe(x.c.cli).nome)} <span class="pill ${x.c.retirado?'bad':'pe'}">${x.c.retirado?'retirado':status(x.c).t}</span></span><b>${brl(x.k.saldo)}</b></div>`).join(''):'<div class="mut">Tudo recebido</div>'}
+  <h3 id="cx-aj" style="margin:22px 0 6px;font:700 13px var(--serif);color:var(--acc);letter-spacing:1px">AJUSTES DO CORTE</h3>
   <div class="card"><div class="grid2"><div><label style="margin-top:0">Diária equipe</label><input inputmode="decimal" value="${m2(cfg.diaria??400)}" onchange="acao('cfg',{k:'diaria',v:num(this.value)},false)"></div>
   <div><label style="margin-top:0">Preço padrão/pç</label><input inputmode="decimal" value="${m2(cfg.preco??0.4)}" onchange="acao('cfg',{k:'preco',v:num(this.value)},false)"></div>
   <div><label>Nome do sócio</label><input value="${esc(cfg.socio||'')}" onchange="acao('cfg',{k:'socio',v:this.value},false)"></div>
@@ -924,7 +924,7 @@ function vCaixa(){const[a,b]=faixa(),inR=d=>d&&d>=a&&d<=b,cfg=D.config;
   <div style="grid-column:1/-1"><label>Chave PIX (vai no PDF)</label><input value="${esc(cfg.pix||'')}" onchange="acao('cfg',{k:'pix',v:this.value.trim()},false)"></div>
   <div style="grid-column:1/-1"><label>Nome do favorecido do PIX</label><input value="${esc(cfg.pixnome||'')}" onchange="acao('cfg',{k:'pixnome',v:this.value.trim()},false)"></div>
 </div>
-  <button class="btn sec" onclick="sair()">Sair deste aparelho</button></div>`}
+  <button class="btn sec" onclick="sair()">Sair deste celular</button></div>`}
 async function diaria(){const v=+D.config.diaria||400;if((D.despesas||[]).some(x=>x.data===hoje()&&x.tipo==='Diária equipe')&&!await pergunta('Já tem diária lançada hoje. Lançar outra?'))return;
   acao('put',{tab:'despesas',rec:{id:uid(),data:hoje(),tipo:'Diária equipe',desc:'',valor:v}},false)}
 function fDespesa(){open_(`<h2>Despesa</h2><label>Tipo</label><select id="dt"><option>Diária equipe</option><option>Custo fixo</option><option>Material</option><option>Frete</option><option>Outra</option></select>
@@ -935,7 +935,7 @@ function salvaDesp(){const v=num($('#dv').value);if(!(v>0))return toast('Valor')
 /* ============ PORTAL DO CLIENTE (?c=chave) ============ */
 let PORTAL='',PDATA=null;
 async function portal(chave){PORTAL=chave;$('#login').style.display='none';$('#app').style.display='block';$('#nav').style.display='none';$('.fab')&&$('.fab').remove();
-  $('header button').onclick=()=>portal(chave);
+  $('header button').onclick=()=>portal(chave);{const hb=$('#hbusca');if(hb)hb.style.display='none'}
   try{loading(true);const r=await post('portal',{chave});PDATA=r.data;store('cor_p_'+chave,JSON.stringify(PDATA))}catch(e){try{PDATA=JSON.parse(getStore('cor_p_'+chave))}catch(_){}if(!PDATA){loading(false);$('#main').innerHTML='<div class="empty">'+esc(e.message)+'</div>';return}}finally{loading(false)}
   $('#htit').textContent='Sandel';$('#sub').textContent=PDATA.cliente.nome;
   const L=ordena(PDATA.cortes);
@@ -974,7 +974,7 @@ function vPedidosTec(){if(!ADM())return '';tecAuto();
 function vFilaCorte(){const P=previsoes(),and=ordFila(D.cortes.filter(emAnd)),fila=ordFila(D.cortes.filter(naFila)),adm=ADM(),cap=+(D.config||{}).caprol||20;
   const rol=fila.reduce((s,c)=>s+calc(c).rolos,0);
   let h=`<div class="grid3" style="margin-bottom:10px"><div class="st"><span class="k">Na fila</span><b>${fila.length}</b></div><div class="st"><span class="k">Rolos</span><b>${n0(rol)}</b></div><div class="st"><span class="k">Fila até</span><b style="font-size:16px">${fila.length?dsem(P[fila[fila.length-1].id]):'—'}</b></div></div>
-  <div class="hint" style="margin-bottom:10px">Previsão com ${cap} rolos por dia${(D.config||{}).sab==='0'?', sem sábado':''}. ${adm?'Muda em Caixa › Ajustes.':''}</div>`+vPedidosTec();
+  <div class="hint" style="margin-bottom:10px">Previsão com ${cap} rolos por dia${(D.config||{}).sab==='0'?', sem sábado':''}. ${adm?`<button class="lnk" onclick="irA('caixa','cx-aj')">Mudar em Caixa › Ajustes do corte</button>`:''}</div>`+vPedidosTec();
   if(and.length)h+=`<div class="k" style="margin:6px 0">Cortando agora</div>`+and.map(c=>itemFila(c,P,0)).join('');
   h+=`<div class="k" style="margin:14px 0 6px">Próximos</div>`+(fila.length?fila.map((c,i)=>itemFila(c,P,i+1,adm,i===0,i===fila.length-1)).join(''):'<div class="empty">Fila vazia</div>');
   return h}
@@ -1028,7 +1028,7 @@ function avHora(t,h){const c=AVC[t],i=c.h.indexOf(h);if(i>=0)c.h.splice(i,1);els
 function avDia(t,d){const c=AVC[t];c.d=c.d||[0,1,2,3,4,5,6];const i=c.d.indexOf(d);if(i>=0){if(c.d.length===1)return;c.d.splice(i,1)}else c.d.push(d);AVSUJO=true;render()}
 async function avSalvar(){try{const s=await minhaInsc();if(!s)return toast('Ligue os avisos de novo');loading(true);await call('pushCfgSet',{endpoint:s.endpoint,cfg:AVC},true);store('cor_avc',JSON.stringify(AVC));AVSUJO=false;toast('Avisos salvos');render()}catch(e){toast('Erro: '+e.message)}finally{loading(false)}}
 function vAvisos(){
-  const vol=`<button class="tg" onclick="ir('hoje')">‹ Voltar</button>`;
+  const vol='';
   if(!pushAtivo())return vol+`<div class="card"><div class="k">Avisos no celular</div><div class="mid" style="margin:6px 0">🔕 Desligados</div><p class="mut" style="margin:0;font-size:13.5px">Receba no horário que quiser: ocorrências, cortes em produção e prontos para retirar${ADM()?' e quanto os clientes devem':''}.</p><button class="btn" onclick="ativarAvisos()">Ligar avisos</button></div>`;
   if(!AVC){try{AVC=JSON.parse(getStore('cor_avc')||'null')}catch(e){}if(!AVC)AVC={};avCarregar()}
   let h=vol+`<p class="mut" style="margin:0 4px 10px;font-size:13px">Ligue os avisos que quer receber, escolha os horários e os dias. Cada celular tem a sua escolha.</p>`;
@@ -1048,8 +1048,8 @@ function chLoad(){if(CH)return;try{CH=JSON.parse(getStore('cor_chat_'+PIN)||'[]'
 function chSave(){store('cor_chat_'+PIN,JSON.stringify(CH.slice(-40)))}
 function sugestoes(){return ['Em produção','Prontos para retirar','Esperando o cliente','Peças hoje'].concat(ADM()?['Quem me deve?','Caixa do mês']:[]).concat(['Limpar conversa'])}
 function vAssist(){chLoad();
-  let h=`<button class="tg" onclick="ir('hoje')">‹ Voltar</button><div class="chat">`;
-  if(!CH.length)h+=`<div class="bav">${mascote()}<div class="msg bot"><h4>Sandel, seu assistente do corte</h4>Pergunte do seu jeito. Exemplos:<br>• <b>o que está em produção</b><br>• <b>prontos para retirar</b><br>• <b>peças hoje</b> ou <b>peças da semana</b><br>• o nome de um cliente ou o código de um corte${ADM()?'<br>• <b>quem me deve</b> · <b>caixa do mês</b>':''}<br><br>Toque no microfone 🎤 para falar.</div></div>`;
+  let h=`<div class="chat">`;
+  if(!CH.length)h+=`<div class="bav">${mascote()}<div class="msg bot"><h4>Vértice, seu assistente do corte</h4>Pergunte do seu jeito. Exemplos:<br>• <b>o que está em produção</b><br>• <b>prontos para retirar</b><br>• <b>peças hoje</b> ou <b>peças da semana</b><br>• o nome de um cliente ou o código de um corte${ADM()?'<br>• <b>quem me deve</b> · <b>caixa do mês</b>':''}<br><br>Toque no microfone 🎤 para falar.</div></div>`;
   h+=CH.map(m=>m.eu?`<div class="msg eu">${esc(m.t)}</div>`:`<div class="bav">${mascote()}<div class="msg bot">${m.h}</div></div>`).join('')+'</div>';
   h+=`<div class="cbar"><div class="sg">${sugestoes().map(t=>`<button onclick="pergAssist('${t}')">${t}</button>`).join('')}</div><form onsubmit="event.preventDefault();const i=$('#cq');const v=i.value;i.value='';pergAssist(v)"><button type="button" class="mic${OUVINDO?' on':''}" onclick="falar()" aria-label="Falar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><input id="cq" placeholder="Pergunte ou toque no 🎤" autocomplete="off" enterkeyhint="send"><button>Enviar</button></form></div>`;
   return h}
@@ -1279,6 +1279,15 @@ details.lgdet{margin-top:8px}details.lgdet summary{font-size:12.5px;color:var(--
 .lgx-r .lgx-l{display:flex;gap:10px;padding:10px 14px;border-top:1px solid var(--line);font-size:14px;line-height:1.35}.lgx-r .lgx-l:first-child{border-top:0}
 .lgx-r .lgx-l time{color:var(--mut);font-variant-numeric:tabular-nums;flex:none;width:42px}.lgx-r .lgx-l b{color:var(--acc);font-weight:600}
 .lgx-r details{margin-top:4px}.lgx-r summary{color:var(--mut);font-size:13px;cursor:pointer}.lgx-r pre{white-space:pre-wrap;word-break:break-word;font-size:12px;color:var(--mut);margin:6px 0 0}
+.lg-busca{display:flex;align-items:center;gap:8px;width:100%;margin:4px 0 12px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--mut);font:inherit;font-size:15px;text-align:left;min-height:44px}
+.lg-prec{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:14px}
+.lg-prec-i{display:block;width:100%;text-align:left;background:none;border:0;border-left:3px solid var(--c);padding:8px 10px;margin:8px 0 0;color:var(--ink);font:inherit;min-height:44px}.lg-prec-i b{display:block;font-size:15px}.lg-prec-i small{color:var(--mut);font-size:13px}
+.lg-crumb{display:flex;align-items:center;gap:10px;margin:0 0 12px}.lg-tela{margin:0;font:700 19px/1.2 Inter,system-ui,sans-serif;color:var(--ink)}
+.lg-volta{flex:none;min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--acc);font:600 14px Inter,system-ui,sans-serif}
+.lg-sb{width:100%;margin:6px 0 4px}
+.lnk{background:none;border:0;color:var(--acc);font:inherit;font-size:13px;padding:6px 0;min-height:32px;text-decoration:underline}
+#hbusca{border-color:var(--acc);color:var(--acc);font-weight:600;font-size:13px;min-height:36px;padding:6px 10px}
+#hj-oc,#hj-pr,#cx-rec,#cx-pag,#cx-desp,#cx-aj{scroll-margin-top:80px}
 </style>
 <script>
 // diálogos próprios (o confirm/prompt do celular pode ser bloqueado no app instalado)
@@ -1325,8 +1334,8 @@ const RG_N={salvarPedido:'Salvou pedido',registrarEntrega:'Registrou entrega',pa
 const rgNome=a=>RG_N[a]||String(a||'').replace(/([a-z])([A-Z])/g,'$1 $2').replace(/^./,c=>c.toUpperCase());
 function lgAbreRegistro(){RG=null;RGP='';ir('registro')}
 function vRegistro(){const e=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  if(!RG){call('registro',{},true).then(j=>{RG=j.r||j.registro||[];if(TAB==='registro')render()}).catch(x=>{RG={erro:x.message};if(TAB==='registro')render()});return '<div class="lgx-r"><h2 style="font:800 24px var(--serif,Georgia,serif);margin:4px 2px 2px">Registro</h2><p class="mut" style="margin:0 2px">Carregando…</p></div>'}
-  let h='<div class="lgx-r"><h2 style="font:800 24px var(--serif,Georgia,serif);margin:4px 2px 2px">Registro</h2><p class="mut" style="margin:0 2px 10px">Quem lançou, mudou ou apagou, do mais novo pro mais antigo.</p>';
+  if(!RG){call('registro',{},true).then(j=>{RG=j.r||j.registro||[];if(TAB==='registro')render()}).catch(x=>{RG={erro:x.message};if(TAB==='registro')render()});return '<div class="lgx-r"><p class="mut" style="margin:0 2px">Carregando…</p></div>'}
+  let h='<div class="lgx-r"><p class="mut" style="margin:0 2px 10px">Quem lançou, mudou ou apagou, do mais novo pro mais antigo.</p>';
   if(RG.erro)return h+`<div class="card">${e(RG.erro)}</div></div>`;
   if(!RG.length)return h+'<div class="card"><b>Nada registrado ainda</b><p class="mut" style="margin:6px 0 0">A partir de agora, cada lançamento, alteração e exclusão aparece aqui com o nome de quem fez.</p></div></div>';
   const ps=[...new Set(RG.map(x=>x.pessoa))];
@@ -1338,9 +1347,57 @@ function vRegistro(){const e=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':
     bloco+=`<div class="lgx-l"><time>${isNaN(d)?'':d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}</time><div><b>${e(x.pessoa)}</b> · ${e(rgNome(x.acao))}${x.item?' · '+e(x.item):''}${det?`<details><summary>Detalhes</summary><pre>${e(det)}</pre></details>`:''}</div></div>`});
   fecha();return h+'</div>'}
 
+/* ===== Todas as telas: um lugar só para achar qualquer tela, cliente ou corte ===== */
+const TELA_NOME={hoje:'Início',fila:'Fila',cortes:'Cortes',clientes:'Clientes',mais:'Mais',caixa:'Caixa',links:'Links dos clientes',config:'Configurações',registro:'Registro',avisos:'Avisos',assist:'Vértice'};
+const ABAS=['hoje','fila','cortes','clientes','mais'];
+let DE={},TQ='';
+const semAc=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function irA(t,id){ir(t);setTimeout(()=>{const e=document.getElementById(id);if(e&&e.scrollIntoView)e.scrollIntoView({block:'start'})},40)}
+function volta(){ir(DE[TAB]||'mais',1)}
+function crumb(){if(ABAS.includes(TAB)||!TELA_NOME[TAB])return '';const d=DE[TAB]||'mais';
+  return `<div class="lg-crumb"><button class="lg-volta" onclick="volta()">‹ ${esc(TELA_NOME[d]||'Voltar')}</button><h2 class="lg-tela">${esc(TELA_NOME[TAB])}</h2></div>`}
+function TELAS(){const a=ADM(),at=D.cortes.filter(c=>!c.retirado);let pt=0;try{pt=a?pedidosTec().length:0}catch(e){}
+  return [
+  ['Cortes',[['🏠','Início','hoje',"ir('hoje')",'inicio hoje resumo producao'],
+    ['✂️','Cortes em produção','',"FC.f='ativos';ir('cortes')",'andamento producao etapa enfesto descanso'],
+    ['⚠️','Esperando o cliente','',"irA('hoje','hj-oc')",'ocorrencia autorizar cliente problema mancha',at.filter(c=>pendOc(c).length).length],
+    ['✅','Prontos para retirar','',"FC.f='prontos';ir('cortes')",'pronto retirar buscar terminado'],
+    ['📦','Cortes retirados','',"FC.f='retirados';ir('cortes')",'retirado entregue antigo historico'],
+    ['📋','Fila de corte','fila',"ir('fila')",'fila ordem previsao proximos rolos dia'],
+    a&&['🧵','Pedidos do app Tecido','',"ir('fila')",'tecido compra pedido cortar sandel',pt]]],
+  ['Clientes',[['👥','Clientes','clientes',"ir('clientes')",'cliente cadastro novo'],
+    a&&['🔗','Links dos clientes','links',"ir('links')",'link acompanhamento whatsapp portal compartilhar'],
+    ['🔄','Trocar de conta','',"contas()",'conta pin socio equipe ver como cliente portal']]],
+  a&&['Dinheiro',[['💰','Caixa','caixa',"ir('caixa')",'caixa resultado semana mes dinheiro lucro socio'],
+    ['💵','A receber (quem deve)','',"irA('caixa','cx-rec')",'receber deve devendo saldo cobrar'],
+    ['🧾','Recebimentos','',"irA('caixa','cx-pag')",'recebido pagamento pix pago'],
+    ['🧮','Despesas','',"irA('caixa','cx-desp')",'despesa gasto diaria material frete'],
+    ['🛠','Ajustes do corte','',"irA('caixa','cx-aj')",'ajustes capacidade rolos sabado preco pix diaria socio sair']]],
+  ['App',[['🤖','Vértice','assist',"ir('assist')",'assistente perguntar conversar voz'],
+    ['🔔','Avisos','avisos',"ir('avisos')",'notificacao aviso celular horario'],
+    a&&['🕘','Registro (quem fez o quê)','registro','lgAbreRegistro()','registro historico quem fez'],
+    ['⚙️','Configurações','config',"ir('config')",'configuracoes sair atualizar versao']]]].filter(Boolean).map(([g,l])=>[g,l.filter(Boolean)])}
+function telasHTML(q){const w=semAc(q).split(/\s+/).filter(Boolean),ok=s=>w.every(p=>semAc(s).includes(p));let n=0;
+  let h=TELAS().map(([g,l])=>{const f=l.filter(t=>!w.length||ok(t[1]+' '+g+' '+t[4]));n+=f.length;if(!f.length)return'';
+    return `<h3>${g}</h3><div class="lgx-g">`+f.map(([ic,t,,on,,b])=>lgRow(ic,esc(t)+(b?`<span class="lgx-bd">${b}</span>`:''),'<em>›</em>',"TQ='';"+on)).join('')+`</div>`}).join('');
+  if(w.length){const C=(D.clientes||[]).filter(c=>ok(c.nome)).slice(0,6),K=ordena(D.cortes.filter(c=>ok(c.cod+' '+cliDe(c.cli).nome+' '+(c.modelo||'')))).slice(0,6);n+=C.length+K.length;
+    if(C.length)h+=`<h3>Clientes encontrados</h3><div class="lgx-g">`+C.map(c=>lgRow('👤',esc(c.nome),'<em>›</em>',`detCliente('${c.id}')`)).join('')+`</div>`;
+    if(K.length)h+=`<h3>Cortes encontrados</h3><div class="lgx-g">`+K.map(c=>lgRow('✂️',esc(c.cod+' · '+cliDe(c.cli).nome),`<em>${esc(status(c).t)} ›</em>`,`detCorte('${c.id}')`)).join('')+`</div>`}
+  return n?h:`<p class="mut" style="padding:14px 4px">Nada com “${esc(q)}”. Tente outra palavra ou pergunte ao Vértice.</p>`}
+function vTelas(){return `<div class="lgx-c"><h2 class="lgx-ct">Todas as telas</h2><input id="tq" class="lg-sb" type="search" enterkeyhint="search" placeholder="Buscar: a receber, fila, Sandy, C-031…" value="${esc(TQ)}" oninput="TQ=this.value;document.getElementById('tqres').innerHTML=telasHTML(TQ)" autocomplete="off"><div id="tqres">${telasHTML(TQ)}</div></div>`}
+function abrirBusca(){TQ='';ir('mais');setTimeout(()=>{const i=document.getElementById('tq');if(i)i.focus()},60)}
+function precisaHTML(ocs,pr){const a=ADM(),L=[];
+  if(ocs.length)L.push(['#ff7a59',ocs.length+' esperando o cliente','Ocorrência para o cliente autorizar',"irA('hoje','hj-oc')"]);
+  if(a){let pt=[],np=0;try{pt=pedidosTec();np=D.cortes.filter(c=>!c.retirado&&naoPago(c)).length}catch(e){}
+    if(pt.length)L.push(['#e0b55a',pt.length+' pedido'+(pt.length>1?'s':'')+' do app Tecido','Tecido liberado para cortar',"ir('fila')"]);
+    if(np)L.push(['#e0b55a',np+' corte'+(np>1?'s':'')+' sem pagamento','Não autorizado: só corta depois de pagar',"ir('fila')"])}
+  if(pr.length)L.push(['#8fbf7a',pr.length+' pronto'+(pr.length>1?'s':'')+' para retirar','Esperando o cliente buscar',"irA('hoje','hj-pr')"]);
+  if(a){const ar=D.cortes.map(c=>calc(c)).filter(k=>k.saldo>0.01&&k.valor>0).reduce((s,k)=>s+k.saldo,0);if(ar>0)L.push(['#c9a24d','A receber '+brl(ar),'Quem deve dos cortes',"irA('caixa','cx-rec')"])}
+  if(!L.length)return '';
+  return `<div class="lg-prec"><b>Precisa de você</b>`+L.map(([c,t,d,on])=>`<button class="lg-prec-i" style="--c:${c}" onclick="${on}"><b>${esc(t)}</b><small>${esc(d)}</small></button>`).join('')+`</div>`}
 const LGNAV={caixa:'mais',links:'mais',config:'mais',registro:'mais',avisos:'mais'};
-function vMaisC(){const a=ADM();return lgMaisView([[a&&['💰','Caixa',"ir('caixa')"],a&&['🔗','Links dos clientes',"ir('links')"]],[['🔔','Avisos',"ir('avisos')"],['🤖','Vértice',"ir('assist')"],a&&['🕘','Registro (quem fez o quê)','lgAbreRegistro()']],[['⚙️','Configurações',"ir('config')"]]])}
-function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v49'})}
+function vMaisC(){return vTelas();const a=ADM();return lgMaisView([[a&&['💰','Caixa',"ir('caixa')"],a&&['🔗','Links dos clientes',"ir('links')"]],[['🔔','Avisos',"ir('avisos')"],['🤖','Vértice',"ir('assist')"],a&&['🕘','Registro (quem fez o quê)','lgAbreRegistro()']],[['⚙️','Configurações',"ir('config')"]]])}
+function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v49'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
 </script>
 </body>
 </html>
