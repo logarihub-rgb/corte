@@ -274,7 +274,7 @@ const hm=iso=>{if(!iso)return'';const d=new Date(iso);return pad(d.getHours())+'
 const dhm=iso=>{if(!iso)return'';const d=new Date(iso);return(dstr(d)===hoje()?'':dbr(dstr(d))+' ')+hm(iso)};
 const dur=(a,b)=>{const m=Math.round((new Date(b)-new Date(a))/60000);if(!(m>=0))return'';return m<60?m+' min':Math.floor(m/60)+'h'+(m%60?pad(m%60):'')};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const num=v=>{const x=parseFloat(String(v).replace(',','.'));return isNaN(x)?0:x};
+const num=v=>{let s=String(v==null?'':v).replace(/R\$|\s/g,'');if(s.indexOf(',')>=0)s=s.replace(/\./g,'').replace(',','.');else if(/^-?\d{1,3}(\.\d{3})+$/.test(s))s=s.replace(/\./g,'');const x=parseFloat(s);return isNaN(x)?0:x};
 function store(k,v){try{v===undefined?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}if(v&&/_pin$/.test(k))lgGuarda(v)}
 /* login único: o PIN que entrou em um app da Logari fica disponível para os outros neste aparelho */
 function lgPins(){try{return JSON.parse(localStorage.getItem('lg_pins')||'[]')}catch(e){return[]}}
@@ -299,7 +299,7 @@ function opera(db,a,p){
   if(i<0)throw new Error('Registro não encontrado');const R=L[i];
   if(a==='del')L.splice(i,1);
   else if(a==='set')R[p.campo]=p.valor;
-  else if(a==='push')R[p.campo]=(R[p.campo]||[]).concat([p.item]);
+  else if(a==='push'){const A=R[p.campo]||[];if(p.item&&p.item.id!=null&&A.some(x=>x&&x.id===p.item.id))return;R[p.campo]=A.concat([p.item])}
   else if(a==='upd'){const it=(R[p.campo]||[]).find(x=>x.id===p.iid);if(it)Object.assign(it,p.patch)}
   else if(a==='rm')R[p.campo]=(R[p.campo]||[]).filter(x=>x.id!==p.iid);
   else throw new Error('Ação desconhecida')}
@@ -359,7 +359,7 @@ function status(c){
   return p.t==='f'?{t:ETN[p.e],k:'warn'}:{t:'Próx.: '+ETN[p.e],k:''}}
 
 /* ============ BACKEND: Apps Script ou demonstração local ============ */
-let PIN='',D=null,FILA=[],TAB='hoje',CARR=false,ENV=false;
+let PIN='',D=null,FILA=[],TAB='hoje',CARR=false,ENV=false,FJ=0;
 const DEMO_USERS={'1234':{nome:'Manuel',papel:'admin'},'5678':{nome:'Sócio',papel:'admin'},'1111':{nome:'Equipe',papel:'equipe'}};
 function demoSeed(){const cli={id:'c1',nome:'João',tel:'11999999999',preco:0.4,fora:false,chave:'joao01'},cli2={id:'c2',nome:'Thaty',tel:'',preco:0.4,fora:false,chave:'thaty01'};
   const ago=h=>new Date(Date.now()-h*3600000).toISOString();
@@ -430,19 +430,25 @@ let RAW=null,ULT=0,AGS=0;
 const AK=()=>'cor_arq_'+PIN;
 function arqLocal(){try{return JSON.parse(getStore(AK())||'null')}catch(e){return null}}
 async function carregar(force){if(CARR)return;CARR=true;sync(true);if(!D)loading(true);
-  try{const ar=arqLocal(),r=await call('dados',{v:force||!RAW?'':(getStore('cor_v_'+PIN)||''),av:ar?ar.v:''},true);ULT=Date.now();
+  try{const ar=arqLocal(),r=await call('dados',{v:force||!RAW||!ar?'':(getStore('cor_v_'+PIN)||''),av:ar?ar.v:''},true);ULT=Date.now();
     if(r.arq){store(AK(),JSON.stringify({v:r.av,L:r.arq}))}
     if(!r.same&&r.data){RAW=r.data;store(CK(),JSON.stringify(RAW));if(r.v)store('cor_v_'+PIN,r.v);monta();render()}
     if(force)toast('Atualizado')}
   catch(e){if(/PIN/.test(e.message)){store('cor_pin');store(CK());location.reload();return}if(!D)toast(e.message);else if(force)toast('Sem sinal — usando os dados do celular')}
   finally{CARR=false;loading(false);sync(FILA.length>0);if(FILA.length)processaFila()}}
 function setD(d){RAW=d;monta();render()}
-function monta(){D=JSON.parse(JSON.stringify(RAW));D.config=D.config||{};D.cortes=D.cortes||[];const ar=arqLocal();if(ar&&ar.L&&ar.L.length){const tem=new Set(D.cortes.map(c=>c.id));ar.L.forEach(c=>{if(!tem.has(c.id))D.cortes.push(c)})}FILA.forEach(it=>{try{opera(D,it.a,it.p)}catch(e){}});
+function monta(){if(!FJ&&RAW&&RAW.user){FJ=1;juntaFilas(RAW.user.nome)}D=JSON.parse(JSON.stringify(RAW));D.config=D.config||{};D.cortes=D.cortes||[];const ar=arqLocal();if(ar&&ar.L&&ar.L.length){const tem=new Set(D.cortes.map(c=>c.id));ar.L.forEach(c=>{if(!tem.has(c.id))D.cortes.push(c)})}FILA.forEach(it=>{try{opera(D,it.a,it.p)}catch(e){}});
   $('#sub').textContent=(D.user?D.user.nome:'')+(DEMO?' · demonstração':'')+' ▾';if(D.user)guardaConta(PIN,D.user)}
 const ADM=()=>D&&D.user&&D.user.papel==='admin';
 function salvaFila(){store('cor_fila_'+PIN,JSON.stringify(FILA))}
+// lançamentos que ficaram na fila de um login anterior (token vencido/trocado) da MESMA pessoa entram na fila atual
+function juntaFilas(nome){try{const C=lstContas(),ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf('cor_fila_')===0&&k!=='cor_fila_'+PIN)ks.push(k)}
+  let n=0;const tem=new Set(FILA.map(x=>x.id)),apagar=[];
+  ks.forEach(k=>{const dono=C[k.slice(9)];if(dono&&dono.nome!==nome)return;let L=[];try{L=JSON.parse(getStore(k)||'[]')}catch(e){}
+    (Array.isArray(L)?L:[]).forEach(it=>{if(it&&it.id&&!tem.has(it.id)){tem.add(it.id);FILA.push(it);n++}});apagar.push(k)});
+  if(n)salvaFila();if(!n||getStore('cor_fila_'+PIN))apagar.forEach(k=>store(k))}catch(e){}}
 async function processaFila(){if(ENV||!FILA.length)return;ENV=true;sync(true);let falhou=false;
-  while(FILA.length){const it=FILA[0];let r;try{r=await call(it.a,Object.assign({},it.p,{_id:it.id}),true)}catch(e){if(/Sem conexão/.test(e.message))break;r={ok:false,erro:e.message}}
+  while(FILA.length){const it=FILA[0];let r;try{r=await call(it.a,Object.assign({},it.p,{_id:it.id}),true)}catch(e){if(/Sem conexão|PIN|ocupado|Muitas tentativas|Erro interno|timeout|Service/i.test(e.message)){if(!/Sem conexão/.test(e.message))toast('Não enviou agora: '+e.message+' · fica salvo no celular');break}r={ok:false,erro:e.message}}
     FILA.shift();salvaFila();if(!r.ok){falhou=true;toast('Não salvou: '+r.erro)}else aplicaRaw(it)}
   ENV=false;sync(FILA.length>0);if(!FILA.length){if(RAW){store(CK(),JSON.stringify(RAW));store('cor_v_'+PIN)}clearTimeout(AGS);if(falhou){carregar();return}AGS=setTimeout(()=>{if(!FILA.length&&!ENV)carregar()},20000)}}
 // o servidor já gravou: aplica o mesmo lançamento nos dados do celular (mesmas regras do servidor), sem baixar tudo de novo
@@ -679,7 +685,7 @@ async function lerRisco(file){if(!file)return;try{FORM._fotoB64=await reduzir(fi
     if(o.enc&&Object.keys(o.enc).length){FORM.enc=o.enc;FORM._tams=Object.keys(o.enc);n++}
     toast(n?'Li '+n+' campo'+(n>1?'s':'')+' — confira':'Não consegui ler — preencha à mão')}
   catch(e){toast(e.message)}finally{loading(false);reopen(htmlForm())}}
-function parseRisco(t){const o={},T=t.replace(/\r/g,'');const f=re=>{const m=T.match(re);return m?num(m[1]):null};
+function parseRisco(t){const o={},T=t.replace(/\r/g,'');const f=re=>{const m=T.match(re);if(!m)return null;const x=parseFloat(m[1].replace(',','.'));return isNaN(x)?0:x};
   o.aprov=f(/(?:aproveit|efici)\w*[^\d\n]{0,15}(\d{1,3}(?:[.,]\d+)?)\s*%?/i);
   o.comp=f(/compr\w*[^\d\n]{0,15}(\d{1,3}(?:[.,]\d+)?)/i);
   o.larg=f(/larg\w*[^\d\n]{0,15}(\d(?:[.,]\d+)?)/i);
@@ -1334,7 +1340,7 @@ function vRegistro(){const e=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':
 
 const LGNAV={caixa:'mais',links:'mais',config:'mais',registro:'mais',avisos:'mais'};
 function vMaisC(){const a=ADM();return lgMaisView([[a&&['💰','Caixa',"ir('caixa')"],a&&['🔗','Links dos clientes',"ir('links')"]],[['🔔','Avisos',"ir('avisos')"],['🤖','Vértice',"ir('assist')"],a&&['🕘','Registro (quem fez o quê)','lgAbreRegistro()']],[['⚙️','Configurações',"ir('config')"]]])}
-function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v47'})}
+function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v49'})}
 </script>
 </body>
 </html>
