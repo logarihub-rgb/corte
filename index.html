@@ -1397,7 +1397,7 @@ function precisaHTML(ocs,pr){const a=ADM(),L=[];
   return `<div class="lg-prec"><b>Precisa de você</b>`+L.map(([c,t,d,on])=>`<button class="lg-prec-i" style="--c:${c}" onclick="${on}"><b>${esc(t)}</b><small>${esc(d)}</small></button>`).join('')+`</div>`}
 const LGNAV={caixa:'mais',links:'mais',config:'mais',registro:'mais',avisos:'mais'};
 function vMaisC(){return vTelas();const a=ADM();return lgMaisView([[a&&['💰','Caixa',"ir('caixa')"],a&&['🔗','Links dos clientes',"ir('links')"]],[['🔔','Avisos',"ir('avisos')"],['🤖','Vértice',"ir('assist')"],a&&['🕘','Registro (quem fez o quê)','lgAbreRegistro()']],[['⚙️','Configurações',"ir('config')"]]])}
-function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v49'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
+function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v50'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
 </script>
 </body>
 </html>
