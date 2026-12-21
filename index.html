@@ -996,7 +996,7 @@ document.addEventListener('focusout',e=>{const t=e.target;if(t.tagName==='INPUT'
 function inicia(){const q=new URLSearchParams(location.search),c=q.get('c');
   if(c){portal(c);if(q.get('v'))voltaPortal();return}
   if(DEMO)$('#ldemo').textContent='Demonstração: PIN 1234 (Manuel), 5678 (sócio) ou 1111 (equipe)';
-  const p=getStore('cor_pin');const lgL=p?[]:lgPins().filter(x=>/^t:/.test(x)).slice(0,3);(async()=>{if(p){$('#pin').value=p;entrar();return}
+  const p=getStore('cor_pin');/* PIN antigo desligado no Corte: tokens dos outros apps nunca valem aqui e cada tentativa contava como senha errada */const lgL=[];(async()=>{if(p){$('#pin').value=p;entrar();return}
     if(lgL.length){const le=$('#lerr');if(le)le.textContent='Entrando…';const ok=await Promise.any(lgL.map(q=>fetch(API,{method:'POST',body:JSON.stringify({pin:q,action:'login',p:{}})}).then(r=>r.json()).then(j=>{if(!j||!j.ok)throw 0;return q}))).catch(()=>null);if(le)le.textContent='';if(ok){$('#pin').value=ok;entrar();return}}
     $('#pin').value=''})();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',inicia);else setTimeout(inicia,0);
