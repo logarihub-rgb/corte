@@ -548,6 +548,7 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
     if(e==='embalagem'&&st.ok){const P=pk(c);if(P.n)info+=' · '+P.n+' pack'+(P.n>1?'s':'')+'/saco · '+(P.vol||k.sacos.length)+' volumes'}
     if(!c.retirado){if(!TIMED[e]){if(!st.ok)b=`<button class="btn sm" onclick="marca('${id}','${e}','f')">${rotEt(e,'f')}</button>`}
       else if(st.on)b=`<button class="btn sm" onclick="marca('${id}','${e}','f')">Finalizar</button>`;else if(!st.ok)b=`<button class="btn sm sec" onclick="marca('${id}','${e}','i')">Iniciar</button>`+(adm?`<button class="x" style="color:var(--mut);font-size:13px" onclick="pular('${id}','${e}')">pular</button>`:'')}
+    if(e==='infesto'&&!st.ok&&(c.cores||[]).some(x=>+x.rolos>0))b=`<button class="btn sm sec" onclick="fichaInfesto('${id}')">🖨 Ordem</button>`+b;
     if(!c.retirado&&(st.on||st.ok))b+=`<button class="x" style="color:var(--mut);font-size:13px;margin-left:6px" onclick="desfaz('${id}','${e}')">↩ desfazer</button>`;
     return`<div class="et"><div><span class="nm" style="color:${st.ok?'var(--ok)':st.on?'var(--warn)':'var(--ink)'}">${st.ok?'✓ ':st.on?'▶ ':''}${n}</span><small>${info||'—'}</small></div><div class="row">${b}</div></div>`}).join('');
   // ocorrências
@@ -647,7 +648,7 @@ function htmlForm(){const F=FORM,adm=ADM(),k=calc(Object.assign({},F,{enc:pick(F
   <h3>Tecido</h3>
   ${F.cores.map((x,i)=>`<div class="lin"><span class="nm">${dot(x.cor)}<b>${esc(x.cor)}</b></span><div class="row"><span class="mut" style="font-size:11px">rolos</span>${stepper('cor',i,'rolos')}<button class="x" onclick="FORM.cores.splice(${i},1);reopen(htmlForm())">×</button></div></div>`).join('')}
   ${F._pick?htmlPick():`<button class="btn sec" onclick="abrePick()">+ Cores</button>`}
-  ${F.cores.length>1?`<div class="hint" style="margin:8px 0 4px">Ordem do infesto:</div>${seqHtml(F.cores)}`:''}
+  ${F.cores.length>1?`<div class="hint" style="margin:8px 0 4px">Ordem do infesto:</div>${seqHtml(F.cores)}`:''}${F.cores.some(x=>+x.rolos>0)?`<button type="button" class="btn sec" onclick="fichaInfesto(null,FORM)">Imprimir ordem do infesto (10x15)</button>`:''}
   <div class="hint">As folhas de cada cor são lançadas depois do infesto.</div>
   ${adm?`<h3>Preço</h3><label>Preço por peça R$</label><input inputmode="decimal" value="${m2(F.preco)}" placeholder="${m2(D.config.preco||0.4)}" oninput="FORM.preco=num(this.value)" onblur="this.value=m2(FORM.preco)">`:''}
   <label>Observação</label><input value="${esc(F.obs||'')}" oninput="FORM.obs=this.value">
@@ -839,7 +840,7 @@ async function etiquetas(id){const c=corteDe(id),k=calc(c),cl=cliDe(c.cli);loadi
   const f=new File([blob],a.download,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}a.click()
   }catch(e){loading(false);toast(e.message)}}
 
-async function fichaInfesto(id){const c=corteDe(id),cl=cliDe(c.cli);let q=seqInfesto(c.cores);
+async function fichaInfesto(id,obj){const c=obj||corteDe(id),cl=cliDe(c.cli)||{};let q=seqInfesto(c.cores);
   if(!q.length){const u=(c.cores||[]).filter(x=>+x.rolos>0)[0];if(u)q=Array.from({length:+u.rolos},()=>({cor:u.cor}))}
   if(!q.length)return toast('Esse corte ainda não tem rolos por cor');loading(true,'Gerando ordem do infesto…');try{
   // ficha 10x15 cm na térmica: ordem do infesto com caixinha para marcar cada rolo terminado
@@ -1458,7 +1459,7 @@ function precisaHTML(ocs,pr){const a=ADM(),L=[];
   return `<div class="lg-prec"><b>Precisa de você</b>`+L.map(([c,t,d,on])=>`<button class="lg-prec-i" style="--c:${c}" onclick="${on}"><b>${esc(t)}</b><small>${esc(d)}</small></button>`).join('')+`</div>`}
 const LGNAV={caixa:'mais',links:'mais',config:'mais',registro:'mais',avisos:'mais'};
 function vMaisC(){return vTelas();const a=ADM();return lgMaisView([[a&&['💰','Caixa',"ir('caixa')"],a&&['🔗','Links dos clientes',"ir('links')"]],[['🔔','Avisos',"ir('avisos')"],['🤖','Vértice',"ir('assist')"],a&&['🕘','Registro (quem fez o quê)','lgAbreRegistro()']],[['⚙️','Configurações',"ir('config')"]]])}
-function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v57'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
+function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v58'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
 </script>
 </body>
 </html>
