@@ -573,7 +573,7 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
     <tr class="tot"><td>Total</td><td>${k.rolos}</td><td>${k.folhas}</td>${k.retT?`<td>${k.fret}</td>`:''}${k.T.map(t=>`<td>${n0(k.porT[t])}</td>`).join('')}<td>${n0(k.total)}</td></tr></table>
     ${k.retalho?`<div class="hint">Inclui ${n0(k.retalho)} peças do retalho (${k.fret} folhas × ${k.retT}).</div>`:''}`}
   if(k.folhas)h+=`<button class="btn sec" onclick="fFolhas('${id}')">Corrigir folhas</button>`;else h+=`<div class="hint">As folhas de cada cor são lançadas na contagem dos papagaios.</div>`;
-  const sq=seqHtml(c.cores);if(sq)h+=`<h3>Ordem do infesto</h3>${sq}`;
+  const sq=seqHtml(c.cores);if(sq)h+=`<h3>Ordem do infesto</h3>${sq}`;if((c.cores||[]).some(x=>+x.rolos>0))h+=`<button class="btn sec" onclick="fichaInfesto('${id}')">Imprimir ordem do infesto (10x15)</button>`;
   // embalagem
   {const P=pk(c);if(P.n||etSt(c,'embalagem').ok){h+=`<h3>Embalagem</h3><div class="grid2"><div class="st"><span class="k">Packs por saco</span><b>${P.n||'—'}</b></div><div class="st"><span class="k">Volumes (sacos)</span><b>${P.vol||k.sacos.length||'—'}</b></div></div>`;
    if(k.sacos.length&&k.folhas)h+=`<table style="margin-top:8px"><tr><th>Saco</th><th>Tamanho</th><th>Packs</th><th>Peças</th></tr>${k.sacos.map(s=>`<tr><td>${s.n}</td><td>${esc(s.tam)}${s.ret?' <span class="pill">retalho</span>':''}</td><td>${s.packs}</td><td>${n0(s.pecas)}</td></tr>`).join('')}</table>
@@ -816,17 +816,50 @@ async function pdfCliente(id,c){c=c||corteDe(id);loading(true,'Gerando PDF…');
   $('#pdfB').onclick=()=>{const u=URL.createObjectURL(PDFF);const a=document.createElement('a');a.href=u;a.download=PDFF.name;a.target='_blank';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>{try{window.open(u,'_blank')}catch(e){}},400)}}
 let PDFF=null;
 async function etiquetas(id){const c=corteDe(id),k=calc(c),cl=cliDe(c.cli);loading(true,'Gerando etiquetas…');try{
-  const J=await jspdf(),doc=new J({unit:'mm',format:'a4'}),w=95,h=54,mx=10,my=11;
-  k.sacos.forEach((s,i)=>{const p=i%10;if(i&&!p)doc.addPage();const x=mx+(p%2)*w,y=my+Math.floor(p/2)*h;
-    doc.setDrawColor(160);doc.setLineDashPattern([1.5,1.5],0);doc.rect(x,y,w,h);doc.setLineDashPattern([],0);
-    doc.setFont('helvetica','bold');doc.setFontSize(20);doc.setTextColor(20);doc.text(c.cod,x+5,y+11);
-    doc.setFontSize(11);doc.text('Saco '+s.n+'/'+k.sacos.length,x+w-5,y+10,{align:'right'});
-    doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text(cl.nome+' · '+(c.modelo||''),x+5,y+19,{maxWidth:w-10});
-    doc.setFont('helvetica','bold');doc.setFontSize(30);doc.text(s.tam,x+5,y+37);
-    doc.setFontSize(13);doc.text(n0(s.pecas)+' peças',x+w-5,y+31,{align:'right'});doc.setFont('helvetica','normal');doc.setFontSize(10);
-    doc.text(s.packs+' pack'+(s.packs>1?'s':'')+' × '+s.folhas+' folhas',x+w-5,y+38,{align:'right'});if(s.ret){doc.setFontSize(9);doc.text('RETALHO',x+5,y+43)};
-    doc.setFontSize(8.5);doc.setTextColor(90);doc.text(k.cores.filter(x=>s.ret?x.fret:x.folhas).map(x=>x.cor+' '+(s.ret?x.fret:x.folhas)*s.packs).join(' · '),x+5,y+47,{maxWidth:w-10});doc.text(dbrY(c.data),x+w-5,y+h-3,{align:'right'})});
+  // etiqueta térmica 10x15 cm (100x150 mm, em pé): 1 saco por página, só preto
+  const J=await jspdf(),doc=new J({unit:'mm',format:[100,150],orientation:'portrait'}),W=100,m=6,N=k.sacos.length;
+  k.sacos.forEach((s,i)=>{if(i)doc.addPage([100,150],'portrait');doc.setTextColor(0);doc.setDrawColor(0);doc.setLineWidth(.6);
+    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('SANDEL',m,10);doc.setFont('helvetica','normal');doc.text(dbrY(c.data),W-m,10,{align:'right'});
+    doc.setFont('helvetica','bold');doc.setFontSize(26);doc.text(c.cod,m,22);
+    doc.setFont('helvetica','normal');doc.setFontSize(12);doc.text(doc.splitTextToSize(cl.nome||'',W-2*m).slice(0,1),m,29);
+    doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text(doc.splitTextToSize((c.modelo||'')+(c.ref?' · '+c.ref:''),W-2*m).slice(0,1),m,38);
+    doc.line(m,42,W-m,42);
+    doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text('TAMANHO',m,49);doc.text('PACKS',W/2+3,49);
+    doc.setFont('helvetica','bold');doc.setFontSize(s.tam.length>3?36:56);doc.text(s.tam,m,70);doc.setFontSize(56);doc.text(String(s.packs),W/2+3,70);
+    doc.line(m,76,W-m,76);
+    doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text('FOLHAS POR PACK',m,83);doc.text('PEÇAS NO SACO',W/2+3,83);
+    doc.setFont('helvetica','bold');doc.setFontSize(30);doc.text(n0(s.folhas),m,97);doc.text(n0(s.pecas),W/2+3,97);
+    doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text(s.packs+' pack'+(s.packs>1?'s':'')+' × '+n0(s.folhas)+' folhas = '+n0(s.pecas)+' peças',m,105);
+    doc.line(m,109,W-m,109);
+    const cs=k.cores.filter(x=>s.ret?x.fret:x.folhas).map(x=>x.cor+' '+n0((s.ret?x.fret:x.folhas)*s.packs));
+    doc.setFontSize(11);doc.text(doc.splitTextToSize(cs.join(' · '),W-2*m).slice(0,2),m,116);
+    if(s.ret){doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('RETALHO',W-m,128,{align:'right'})}
+    doc.setFillColor(0);doc.rect(m,132,W-2*m,13,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text('SACO '+s.n+' DE '+N,W/2,141,{align:'center'})});
   const blob=doc.output('blob');loading(false);const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=`Etiquetas ${c.cod}.pdf`;
+  const f=new File([blob],a.download,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}a.click()
+  }catch(e){loading(false);toast(e.message)}}
+
+async function fichaInfesto(id){const c=corteDe(id),cl=cliDe(c.cli);let q=seqInfesto(c.cores);
+  if(!q.length){const u=(c.cores||[]).filter(x=>+x.rolos>0)[0];if(u)q=Array.from({length:+u.rolos},()=>({cor:u.cor}))}
+  if(!q.length)return toast('Esse corte ainda não tem rolos por cor');loading(true,'Gerando ordem do infesto…');try{
+  // ficha 10x15 cm na térmica: ordem do infesto com caixinha para marcar cada rolo terminado
+  const J=await jspdf(),doc=new J({unit:'mm',format:[100,150],orientation:'portrait'}),W=100,m=6,nR=q.filter(x=>!x.sep).length;
+  const topo=(pg)=>{doc.setTextColor(0);doc.setDrawColor(0);doc.setLineWidth(.6);doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('SANDEL · ORDEM DO INFESTO',m,10);
+    doc.setFont('helvetica','normal');doc.text(dbrY(c.data),W-m,10,{align:'right'});let y=16;
+    if(!pg){doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text(c.cod,m,18.5);doc.setFont('helvetica','normal');doc.setFontSize(10);
+      doc.text(doc.splitTextToSize((cl.nome||'')+' · '+(c.modelo||'')+(c.ref?' '+c.ref:''),W-2*m).slice(0,1),m,24);
+      doc.setFontSize(9);doc.text(nR+' rolo'+(nR>1?'s':'')+' · marque ao terminar cada rolo',m,29);y=32}
+    else{doc.setFont('helvetica','bold');doc.setFontSize(14);doc.text(c.cod+' (continuação)',m,19);y=24}
+    doc.line(m,y,W-m,y);return y+2};
+  // tudo numa folha só: se tiver muitos rolos, encolhe as linhas e usa 2 colunas
+  const y0=topo(0),fim=142,L=q.length,cols=L>14?2:1,porCol=Math.ceil(L/cols),RH=Math.min(9.5,(fim-y0)/porCol),cw=(W-2*m-(cols-1)*4)/cols,fz=Math.min(15,RH*1.7),bx=Math.min(7,RH*.72);let n=0;
+  q.forEach((x,i)=>{const col=Math.floor(i/porCol),x0=m+col*(cw+4),y=y0+(i%porCol)*RH,cy=y+RH/2,b=x.sep?bx*.7:bx;doc.setLineWidth(.5);doc.rect(x0,cy-b/2,b,b);
+    if(x.sep){doc.setFont('helvetica','normal');doc.setFontSize(Math.min(11,fz*.72));doc.text((cols>1?'1 folha ':'1 folha de ')+x.cor+(cols>1?'':' (separar)'),x0+bx+3,cy+fz*.12)}
+    else{n++;doc.setFont('helvetica','bold');doc.setFontSize(fz);doc.text(n+'º',x0+bx+3,cy+fz*.13);doc.text(x.cor,x0+bx+3+fz*.85,cy+fz*.13);
+      if(cols<2){doc.setFont('helvetica','normal');doc.setFontSize(Math.min(10,fz*.66));doc.text('1 rolo',x0+cw,cy+fz*.1,{align:'right'})}}
+    doc.setLineWidth(.2);doc.line(x0,y+RH,x0+cw,y+RH)});
+  if(q.some(x=>x.sep)){doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.text('"1 folha" = só uma folha para separar, sem gastar o rolo.',m,147)}
+  const blob=doc.output('blob');loading(false);const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`Infesto ${c.cod}.pdf`;
   const f=new File([blob],a.download,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}a.click()
   }catch(e){loading(false);toast(e.message)}}
 
@@ -1425,7 +1458,7 @@ function precisaHTML(ocs,pr){const a=ADM(),L=[];
   return `<div class="lg-prec"><b>Precisa de você</b>`+L.map(([c,t,d,on])=>`<button class="lg-prec-i" style="--c:${c}" onclick="${on}"><b>${esc(t)}</b><small>${esc(d)}</small></button>`).join('')+`</div>`}
 const LGNAV={caixa:'mais',links:'mais',config:'mais',registro:'mais',avisos:'mais'};
 function vMaisC(){return vTelas();const a=ADM();return lgMaisView([[a&&['💰','Caixa',"ir('caixa')"],a&&['🔗','Links dos clientes',"ir('links')"]],[['🔔','Avisos',"ir('avisos')"],['🤖','Vértice',"ir('assist')"],a&&['🕘','Registro (quem fez o quê)','lgAbreRegistro()']],[['⚙️','Configurações',"ir('config')"]]])}
-function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v56'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
+function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v57'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
 </script>
 </body>
 </html>
