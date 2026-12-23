@@ -893,16 +893,24 @@ async function etiquetas(id,n){const c0=corteDe(id),c=n?Object.assign({},c0,{pac
   const blob=doc.output('blob');loading(false);entregaPDF(new File([blob],`Etiquetas ${c.cod}.pdf`,{type:'application/pdf'}),'Etiquetas prontas')
   }catch(e){loading(false);toast(e.message)}}
 
-function desenhaRetalho(doc,c,k,cl){const W=100,m=6;doc.setTextColor(0);doc.setDrawColor(0);doc.setLineWidth(.6);
-    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('SANDEL',m,10);doc.setFont('helvetica','normal');doc.text(dbrY(c.data),W-m,10,{align:'right'});
-    doc.setFillColor(0);doc.rect(m,14,W-2*m,16,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(24);doc.text('RETALHO',W/2,25.5,{align:'center'});doc.setTextColor(0);
-    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('PONTAS GUARDADAS PARA CORTAR DEPOIS',W/2,37,{align:'center'});
-    doc.setFontSize(26);doc.text(c.cod,m,50);doc.setFont('helvetica','normal');doc.setFontSize(12);doc.text(doc.splitTextToSize(cl.nome||'',W-2*m).slice(0,1),m,57);
-    doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text(doc.splitTextToSize((c.modelo||'')+(c.ref?' · '+c.ref:''),W-2*m).slice(0,1),m,66);
-    doc.line(m,70,W-m,70);doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text('CORES DO CORTE',m,77);
-    doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text(doc.splitTextToSize(k.cores.map(x=>x.cor).join(' · ')||'—',W-2*m).slice(0,3),m,84);
-    doc.line(m,99,W-m,99);doc.setFont('helvetica','normal');doc.setFontSize(10);
-    doc.setLineWidth(.4);doc.text('OBSERVAÇÃO',m,106);doc.line(m,116,W-m,116);doc.line(m,126,W-m,126);doc.line(m,136,W-m,136)}
+function desenhaRetalho(doc,c,k,cl){const W=100,m=6,L=W-2*m;doc.setTextColor(0);doc.setDrawColor(0);doc.setLineWidth(.6);
+    // maior letra que cabe na largura
+    const cabe=(t,max)=>{doc.setFontSize(max);return Math.min(max,max*L/doc.getTextWidth(t))};
+    doc.setFont('helvetica','bold');
+    doc.setFillColor(0);doc.rect(0,0,W,44,'F');doc.setTextColor(255);doc.setFontSize(cabe('RETALHO',60));doc.text('RETALHO',W/2,28.5,{align:'center'});doc.setTextColor(0);
+    // cliente: 1 linha grande; nome comprido quebra em 2
+    const nome=(cl.nome||'—').toUpperCase();let f=cabe(nome,46),ls=[nome];
+    if(f<30){f=30;doc.setFontSize(f);ls=doc.splitTextToSize(nome,L);while((ls.length>2||ls.some(x=>doc.getTextWidth(x)>L))&&f>14){f-=1;doc.setFontSize(f);ls=doc.splitTextToSize(nome,L)}ls=ls.slice(0,2)}
+    doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text('CLIENTE',m,52);
+    doc.setFont('helvetica','bold');doc.setFontSize(f);const h=f*.3528;ls.forEach((x,i)=>doc.text(x,W/2,(ls.length>1?68-h*.2:71)+i*h*1.08,{align:'center'}));
+    doc.line(m,84,W-m,84);
+    doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text('Nº DO CORTE',m,91);
+    doc.setFont('helvetica','bold');doc.setFontSize(cabe(c.cod||'—',58));doc.text(c.cod||'—',W/2,112,{align:'center'});
+    doc.line(m,120,W-m,120);
+    // secundário, pequeno: data, modelo e cores
+    doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text(dbrY(c.data),W-m,127,{align:'right'});
+    const mod=(c.modelo||'')+(c.ref?' · '+c.ref:'');doc.setFontSize(Math.max(7,Math.min(11,11*(L-24)/(doc.getTextWidth(mod)||1))));doc.text(doc.splitTextToSize(mod,L-24).slice(0,1),m,127);
+    doc.setFontSize(10);doc.text(doc.splitTextToSize(k.cores.map(x=>x.cor).join(' · ')||'—',L).slice(0,3),m,134)}
 async function etqRetalho(id){const c=corteDe(id),k=calc(c),cl=cliDe(c.cli)||{};loading(true,'Gerando etiqueta…');try{
   const J=await libPDF(),doc=new J({unit:'mm',format:[100,150],orientation:'portrait'});desenhaRetalho(doc,c,k,cl);
   const blob=doc.output('blob');loading(false);entregaPDF(new File([blob],`Retalho ${c.cod}.pdf`,{type:'application/pdf'}),'Etiqueta de retalho pronta')}catch(e){loading(false);toast(e.message)}}
