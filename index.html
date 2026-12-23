@@ -779,10 +779,11 @@ async function compartilha(t,files,tel){files=files||[];
   const n=String(tel||'').replace(/\D/g,'');window.open('https://wa.me/'+(n?(n.length<=11?'55':'')+n:'')+'?text='+encodeURIComponent(t),'_blank')}
 
 /* ============ PDF ============ */
-async function jspdf(){await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');await loadScript('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js');return window.jspdf.jsPDF}
+/* nome diferente de window.jspdf: a biblioteca usa esse nome e apagava a função depois do 1º PDF */
+async function libPDF(){await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');await loadScript('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js');return window.jspdf.jsPDF}
 function imgDim(b){return new Promise(ok=>{const i=new Image();i.onload=()=>ok([i.width,i.height]);i.onerror=()=>ok([4,3]);i.src=b})}
 async function pdfCliente(id,c){c=c||corteDe(id);loading(true,'Gerando PDF…');let file;try{
-  const J=await jspdf(),doc=new J({unit:'mm',format:'a4',orientation:'portrait'}),k=calc(c),cl=PORTAL?PDATA.cliente:cliDe(c.cli),cfg=(PORTAL?PDATA.config:D.config)||{},P=pk(c);
+  const J=await libPDF(),doc=new J({unit:'mm',format:'a4',orientation:'portrait'}),k=calc(c),cl=PORTAL?PDATA.cliente:cliDe(c.cli),cfg=(PORTAL?PDATA.config:D.config)||{},P=pk(c);
   // paleta 60/30/10: branco e off-white (base) · grafite (texto e estrutura) · dourado (só detalhes)
   const G=[184,144,79],GD=[150,112,50],K=[34,31,27],K2=[95,90,82],OW=[246,243,237],LN=[228,223,214],W=210,M=14;let y;
   const lbl=(t,x,yy,o)=>{doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(...K2);doc.setCharSpace(.4);doc.text(t.toUpperCase(),x,yy,o||{});doc.setCharSpace(0)};
@@ -840,17 +841,23 @@ async function pdfCliente(id,c){c=c||corteDe(id);loading(true,'Gerando PDF…');
   const blob=doc.output('blob');file=new File([blob],`Corte ${c.cod} - ${cl.nome}.pdf`,{type:'application/pdf'});
   }catch(e){loading(false);return toast('Não gerou o PDF: '+e.message)}
   loading(false);PDFF=file;
-  // o envio precisa de um toque novo na tela (regra do celular)
-  const pode=navigator.canShare&&navigator.canShare({files:[file]});
-  const ov=document.createElement('div');ov.className='sheet';ov.style.zIndex=48;ov.innerHTML=`<div><h2>PDF pronto</h2><div class="mut">${esc(file.name)}</div>
-   ${pode?`<button class="btn wa" id="pdfS">Enviar (WhatsApp e outros)</button>`:''}<button class="btn ${pode?'sec':''}" id="pdfB">Baixar / abrir PDF</button><button class="btn sec" id="pdfX">Fechar</button></div>`;
+  entregaPDF(file,'PDF pronto')}
+let PDFF=null,SHARE_ON=false;
+/* entrega de PDF (etiqueta, ordem do infesto, PDF do cliente): o envio/impressão só sai com um toque novo na tela.
+   Se o Android ainda acha que o compartilhamento anterior está aberto, abre o PDF direto em vez de dar erro. */
+function abrePDF(file){const u=URL.createObjectURL(file);const a=document.createElement('a');a.href=u;a.download=file.name;a.target='_blank';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>{try{window.open(u,'_blank')}catch(e){}},400)}
+function entregaPDF(file,titulo){PDFF=file;const old=$('#pdfSheet');if(old)old.remove();
+  const pode=!!(navigator.canShare&&navigator.canShare({files:[file]}));
+  const ov=document.createElement('div');ov.className='sheet';ov.id='pdfSheet';ov.style.zIndex=48;ov.innerHTML=`<div><h2>${esc(titulo||'PDF pronto')}</h2><div class="mut">${esc(file.name)}</div>
+   ${pode?`<button class="btn wa" id="pdfS">Imprimir / enviar</button>`:''}<button class="btn ${pode?'sec':''}" id="pdfB">Abrir PDF</button><button class="btn sec" id="pdfX">Fechar</button></div>`;
   document.body.appendChild(ov);const fecha=()=>ov.remove();ov.onclick=e=>{if(e.target===ov)fecha()};$('#pdfX').onclick=fecha;
-  if(pode)$('#pdfS').onclick=async()=>{try{await navigator.share({files:[PDFF],title:PDFF.name})}catch(e){if(e.name!=='AbortError')toast('Não deu para compartilhar: '+e.message)}};
-  $('#pdfB').onclick=()=>{const u=URL.createObjectURL(PDFF);const a=document.createElement('a');a.href=u;a.download=PDFF.name;a.target='_blank';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>{try{window.open(u,'_blank')}catch(e){}},400)}}
-let PDFF=null;
+  if(pode)$('#pdfS').onclick=async()=>{if(SHARE_ON){abrePDF(PDFF);return}SHARE_ON=true;const t=setTimeout(()=>SHARE_ON=false,4000);
+    try{await navigator.share({files:[PDFF],title:PDFF.name})}catch(e){if(e.name==='InvalidStateError'||e.name==='NotAllowedError')abrePDF(PDFF);else if(e.name!=='AbortError')toast('Não deu para compartilhar: '+e.message)}finally{clearTimeout(t);SHARE_ON=false}};
+  $('#pdfB').onclick=()=>abrePDF(PDFF)}
+
 async function etiquetas(id,n){const c0=corteDe(id),c=n?Object.assign({},c0,{packs:{n,vol:0}}):c0,k=calc(c),cl=cliDe(c.cli);loading(true,'Gerando etiquetas…');try{
   // etiqueta térmica 10x15 cm (100x150 mm, em pé): 1 saco por página, só preto
-  const J=await jspdf(),doc=new J({unit:'mm',format:[100,150],orientation:'portrait'}),W=100,m=6,N=k.sacos.length;
+  const J=await libPDF(),doc=new J({unit:'mm',format:[100,150],orientation:'portrait'}),W=100,m=6,N=k.sacos.length;
   k.sacos.forEach((s,i)=>{if(i)doc.addPage([100,150],'portrait');doc.setTextColor(0);doc.setDrawColor(0);doc.setLineWidth(.6);
     doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('SANDEL',m,10);doc.setFont('helvetica','normal');doc.text(dbrY(c.data),W-m,10,{align:'right'});
     doc.setFont('helvetica','bold');doc.setFontSize(26);doc.text(c.cod,m,22);
@@ -868,15 +875,14 @@ async function etiquetas(id,n){const c0=corteDe(id),c=n?Object.assign({},c0,{pac
     doc.setFontSize(11);doc.text(doc.splitTextToSize(cs.join(' · '),W-2*m).slice(0,2),m,116);
     if(s.ret){doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('RETALHO',W-m,128,{align:'right'})}
     doc.setFillColor(0);doc.rect(m,132,W-2*m,13,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text('SACO '+s.n+' DE '+N,W/2,141,{align:'center'})});
-  const blob=doc.output('blob');loading(false);const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=`Etiquetas ${c.cod}.pdf`;
-  const f=new File([blob],a.download,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}a.click()
+  const blob=doc.output('blob');loading(false);entregaPDF(new File([blob],`Etiquetas ${c.cod}.pdf`,{type:'application/pdf'}),'Etiquetas prontas')
   }catch(e){loading(false);toast(e.message)}}
 
 async function fichaInfesto(id,obj){const c=obj||corteDe(id),cl=cliDe(c.cli)||{};let q=seqInfesto(c.cores);
   if(!q.length){const u=(c.cores||[]).filter(x=>+x.rolos>0)[0];if(u)q=Array.from({length:+u.rolos},()=>({cor:u.cor}))}
   if(!q.length)return toast('Esse corte ainda não tem rolos por cor');loading(true,'Gerando ordem do infesto…');try{
   // ficha 10x15 cm na térmica: ordem do infesto com caixinha para marcar cada rolo terminado
-  const J=await jspdf(),doc=new J({unit:'mm',format:[100,150],orientation:'portrait'}),W=100,m=6,nR=q.filter(x=>!x.sep).length;
+  const J=await libPDF(),doc=new J({unit:'mm',format:[100,150],orientation:'portrait'}),W=100,m=6,nR=q.filter(x=>!x.sep).length;
   const topo=(pg)=>{doc.setTextColor(0);doc.setDrawColor(0);doc.setLineWidth(.6);doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('SANDEL · ORDEM DO INFESTO',m,10);
     doc.setFont('helvetica','normal');doc.text(dbrY(c.data),W-m,10,{align:'right'});let y=16;
     if(!pg){doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text(c.cod,m,18.5);doc.setFont('helvetica','normal');doc.setFontSize(10);
@@ -892,8 +898,7 @@ async function fichaInfesto(id,obj){const c=obj||corteDe(id),cl=cliDe(c.cli)||{}
       if(cols<2){doc.setFont('helvetica','normal');doc.setFontSize(Math.min(10,fz*.66));doc.text('1 rolo',x0+cw,cy+fz*.1,{align:'right'})}}
     doc.setLineWidth(.2);doc.line(x0,y+RH,x0+cw,y+RH)});
   if(q.some(x=>x.sep)){doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.text('"1 folha" = só uma folha para separar, sem gastar o rolo.',m,147)}
-  const blob=doc.output('blob');loading(false);const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`Infesto ${c.cod}.pdf`;
-  const f=new File([blob],a.download,{type:'application/pdf'});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}a.click()
+  const blob=doc.output('blob');loading(false);entregaPDF(new File([blob],`Infesto ${c.cod}.pdf`,{type:'application/pdf'}),'Ordem do infesto pronta')
   }catch(e){loading(false);toast(e.message)}}
 
 /* ============ CLIENTES ============ */
