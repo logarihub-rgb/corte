@@ -519,8 +519,8 @@ async function marca(id,e,t){const c=corteDe(id);if(!c)return;
   if(e==='embalagem')return fEmb(id);
   if(e==='contagem')return fFolhas(id,1);
   const st=etSt(c,e);if(t==='i'&&(st.on||st.ok))return;if(t==='f'&&!st.on)return;
-  if(e==='corte'&&t==='i'&&c.compra){let v=(TECV.lista||[]).find(x=>x.cod===c.compra);
-    if(!v||!v.pago){try{loading(true,'Conferindo o pagamento no app Tecido…');await tecCompras();v=(TECV.lista||[]).find(x=>x.cod===c.compra)}catch(er){}finally{loading(false)}}
+  if(e==='corte'&&t==='i'&&c.compra){let v=tecCompra(c.compra);
+    if(!v||!v.pago){try{loading(true,'Conferindo o pagamento no app Tecido…');await tecCompras();v=tecCompra(c.compra)}catch(er){}finally{loading(false)}}
     if(!v)return toast('Não deu para conferir o pagamento no app Tecido. Tente de novo com internet.');
     if(!v.pago)return toast('Corte não autorizado: o cliente ainda não pagou o tecido ('+c.compra+').')}
   acao('push',{tab:'cortes',id,campo:'log',item:{id:uid(),e,t,em:new Date().toISOString(),por:D.user.nome}},false);snackDesf(id,e,ETN[e].split(' ')[0]+(t==='f'?' finalizado':' iniciado'))}
@@ -856,11 +856,11 @@ function quitada(v){if(/^\s*logari\s*$/i.test(v.cliente||''))return true;if(v.pa
 function dispCompra(v){const u={},cap=c=>{c=String(c||'').trim();return c?c[0].toUpperCase()+c.slice(1).toLowerCase():c};(D.cortes||[]).filter(c=>c.compra===v.cod).forEach(c=>(c.cores||[]).forEach(x=>u[cap(x.cor)]=(u[cap(x.cor)]||0)+(+x.rolos||0)));
   (D.cortes||[]).forEach(c=>(c.compras||[]).filter(x=>x.cod===v.cod).forEach(x=>u[cap(x.cor)]=(u[cap(x.cor)]||0)+1));
   const t={};v.rolos.forEach(r=>{const c=r.cor[0].toUpperCase()+r.cor.slice(1);t[c]=(t[c]||0)+1});const o={};Object.keys(t).forEach(c=>{const n=t[c]-(u[c]||0);if(n>0)o[c]=n});return o}
-function tecDoCli(c){if(!TECV.lista)return `<button class="btn sec" onclick="tecCompras().then(()=>detCliente('${c.id}')).catch(e=>toast(e.message))">🧵 Ver tecido dele no app Tecido</button>`;
-  const MK=tecMarcas();const L=TECV.lista.filter(v=>nrm2(v.cliente)===nrm2(c.nome)&&MK[v.cod]).map(v=>({v,d:dispCompra(v)})).filter(x=>Object.keys(x.d).length);
+function tecDoCli(c){if(!TECV.lista&&tecFalta())return `<button class="btn sec" onclick="tecCompras().then(()=>detCliente('${c.id}')).catch(e=>toast(e.message))">🧵 Ver tecido dele no app Tecido</button>`;
+  const L=pedidosTec().filter(x=>nrm2(x.v.cliente)===nrm2(c.nome));
   if(!L.length)return '<div class="mut">Nenhum tecido liberado. No app Tecido, abra a compra e toque em Corte Sandel.</div>';
   return L.map(({v,d})=>`<div class="card" style="padding:10px"><div class="row sp"><b>Compra ${esc(v.cod)}</b><span class="mut">${dbr(v.data)}</span></div><div style="margin:4px 0">${Object.entries(d).map(([k,n])=>`${dot(k)} ${esc(k)} <b>${n}</b>`).join(' · ')}</div><button class="btn sm${v.pago?'':' sec'}" onclick="cortarCompra('${c.id}','${esc(v.cod)}')">${v.pago?'✂️ Cortar este tecido':'Colocar na fila (corte só depois de pagar)'}</button></div>`).join('')}
-function cortarCompra(cli,cod){const v=(TECV.lista||[]).find(x=>x.cod===cod);if(!v)return;const d=dispCompra(v);fCorte(null);
+function cortarCompra(cli,cod){const v=tecCompra(cod);if(!v)return;const d=dispCompra(v);fCorte(null);
   FORM.cli=cli;FORM.compra=cod;const k=cliDe(cli);if(k.preco!=null)FORM.preco=k.preco;FORM.cores=Object.entries(d).map(([cor,n])=>({cor,rolos:n,folhas:0}));reopen(htmlForm())}
 function detCliente(id){const c=cliDe(id),cs=ordena(D.cortes.filter(x=>x.cli===id));
   open_(`<h2>${esc(c.nome)}</h2><div class="mut">${c.fora?'traz tecido de fora':''}</div>
@@ -987,14 +987,17 @@ let TEC_BUSCA=0;
 function tecAuto(){let pin=null;try{pin=localStorage.getItem('tec_pin')}catch(e){}if(!pin||Date.now()-TEC_BUSCA<120000||Date.now()-TECV.t<120000)return;TEC_BUSCA=Date.now();
   tecCompras().then(()=>{if(TAB==='fila'&&!$('.sheet'))render()}).catch(()=>{})}
 const ehLogari=v=>/^\s*logari\s*$/i.test(v.cliente||'');
-function pedidosTec(){const MK=tecMarcas();return (TECV.lista||[]).filter(v=>MK[v.cod]).map(v=>({v,d:dispCompra(v)})).filter(x=>Object.keys(x.d).length)}
-function cortarPedido(cod){const v=(TECV.lista||[]).find(x=>x.cod===cod);if(!v)return;  let c=(D.clientes||[]).find(x=>nrm2(x.nome)===nrm2(v.cliente));
+/* compra do app Tecido: vem dentro da própria marca (não depende de entrar no Tecido); se a lista do Tecido estiver no celular, vale pelo pagamento mais novo */
+function tecCompra(cod){const l=(TECV.lista||[]).find(x=>x.cod===cod),m=tecMarcas()[cod];if(!m||typeof m!=='object')return l;
+  return{cod,cliente:m.cl,data:m.d,tipo:'encomenda',pago:!!m.p||!!(l&&l.pago),rolos:Object.entries(m.c||{}).flatMap(([cor,n])=>Array.from({length:+n||0},()=>({cor,kg:0})))}}
+function pedidosTec(){return Object.keys(tecMarcas()).map(tecCompra).filter(Boolean).map(v=>({v,d:dispCompra(v)})).filter(x=>Object.keys(x.d).length)}
+const tecFalta=()=>{const M=tecMarcas();return Object.keys(M).some(c=>!tecCompra(c))};
+function cortarPedido(cod){const v=tecCompra(cod);if(!v)return;  let c=(D.clientes||[]).find(x=>nrm2(x.nome)===nrm2(v.cliente));
   if(!c){c={id:uid(),nome:v.cliente,tel:'',preco:D.config.preco||0.4,fora:false,chave:chave()};acao('put',{tab:'clientes',rec:c},false)}
   cortarCompra(c.id,cod)}
 function vPedidosTec(){if(!ADM())return '';tecAuto();
-  if(!TECV.lista)return `<button class="btn sec" style="margin-bottom:10px" onclick="tecCompras().then(render).catch(e=>toast(e.message))">Ver pedidos do app Tecido</button>`;
-  const L=pedidosTec();if(!L.length)return '';
-  return `<div class="k" style="margin:4px 0 6px">Pedidos de corte · app Tecido</div>`+L.map(({v,d})=>`<div class="item" style="cursor:default"><div class="row sp"><div style="min-width:0"><b>${esc(v.cliente)}</b><div class="mut" style="font-size:13px">Compra ${esc(v.cod)} · ${dbr(v.data)}</div><div style="font-size:13px;margin-top:3px">${Object.entries(d).map(([k,n])=>`${dot(k)} ${esc(k)} <b>${n}</b>`).join(' · ')}</div></div>
+  const L=pedidosTec(),bt=tecFalta()?`<button class="btn sec" style="margin-bottom:10px" onclick="tecCompras().then(render).catch(e=>toast(e.message))">Buscar mais pedidos no app Tecido</button>`:'';if(!L.length)return bt;
+  return bt+`<div class="k" style="margin:4px 0 6px">Pedidos de corte · app Tecido</div>`+L.map(({v,d})=>`<div class="item" style="cursor:default"><div class="row sp"><div style="min-width:0"><b>${esc(v.cliente)}</b><div class="mut" style="font-size:13px">Compra ${esc(v.cod)} · ${dbr(v.data)}</div><div style="font-size:13px;margin-top:3px">${Object.entries(d).map(([k,n])=>`${dot(k)} ${esc(k)} <b>${n}</b>`).join(' · ')}</div></div>
   <button class="btn sm${v.pago?'':' sec'}" style="flex:none" onclick="cortarPedido('${esc(v.cod)}')">${v.pago?'Cortar':'Pôr na fila'}</button></div>${v.pago?'':'<div class="row" style="gap:8px;margin-top:6px"><span class="pill warn">Não autorizado</span><span class="mut" style="font-size:12px">Pode descansar e enfestar. O corte libera quando o cliente pagar.</span></div>'}</div>`).join('')}
 function vFilaCorte(){const P=previsoes(),and=ordFila(D.cortes.filter(emAnd)),fila=ordFila(D.cortes.filter(naFila)),adm=ADM(),cap=+(D.config||{}).caprol||20;
   const rol=fila.reduce((s,c)=>s+calc(c).rolos,0);
@@ -1003,7 +1006,7 @@ function vFilaCorte(){const P=previsoes(),and=ordFila(D.cortes.filter(emAnd)),fi
   if(and.length)h+=`<div class="k" style="margin:6px 0">Cortando agora</div>`+and.map(c=>itemFila(c,P,0)).join('');
   h+=`<div class="k" style="margin:14px 0 6px">Próximos</div>`+(fila.length?fila.map((c,i)=>itemFila(c,P,i+1,adm,i===0,i===fila.length-1)).join(''):'<div class="empty">Fila vazia</div>');
   return h}
-function naoPago(c){if(!c.compra)return false;const v=(TECV.lista||[]).find(x=>x.cod===c.compra);return !!v&&!v.pago}
+function naoPago(c){if(!c.compra)return false;const v=tecCompra(c.compra);return !!v&&!v.pago}
 function itemFila(c,P,n,adm,prim,ult){const k=calc(c),cl=cliDe(c.cli),s=status(c);
   return`<div class="item" onclick="detCorte('${c.id}')"><div class="row sp"><div class="row" style="gap:10px;min-width:0">${n?`<b class="mid acc" style="width:26px">${n}º</b>`:''}<div style="min-width:0"><b>${esc(c.cod)} · ${esc(cl.nome)}</b>${naoPago(c)?' <span class="pill warn">Não autorizado</span>':''}<div class="mut" style="font-size:13px">${esc(c.modelo||'')} · ${n0(k.rolos)} rolos · ${n?'previsão':'termina'} <b style="color:var(--ink)">${P[c.id]?dsem(P[c.id]):'—'}</b></div></div></div>
   ${adm&&n?`<div class="row" style="gap:4px;flex:none"><button class="btn sm sec" style="padding:6px 10px" ${prim?'disabled':''} onclick="event.stopPropagation();moveFila('${c.id}',-1)">▲</button><button class="btn sm sec" style="padding:6px 10px" ${ult?'disabled':''} onclick="event.stopPropagation();moveFila('${c.id}',1)">▼</button></div>`:`<span class="pill ${s.k}">${esc(s.t)}</span>`}</div></div>`}
@@ -1422,7 +1425,7 @@ function precisaHTML(ocs,pr){const a=ADM(),L=[];
   return `<div class="lg-prec"><b>Precisa de você</b>`+L.map(([c,t,d,on])=>`<button class="lg-prec-i" style="--c:${c}" onclick="${on}"><b>${esc(t)}</b><small>${esc(d)}</small></button>`).join('')+`</div>`}
 const LGNAV={caixa:'mais',links:'mais',config:'mais',registro:'mais',avisos:'mais'};
 function vMaisC(){return vTelas();const a=ADM();return lgMaisView([[a&&['💰','Caixa',"ir('caixa')"],a&&['🔗','Links dos clientes',"ir('links')"]],[['🔔','Avisos',"ir('avisos')"],['🤖','Vértice',"ir('assist')"],a&&['🕘','Registro (quem fez o quê)','lgAbreRegistro()']],[['⚙️','Configurações',"ir('config')"]]])}
-function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v54'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
+function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v55'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
 </script>
 </body>
 </html>
