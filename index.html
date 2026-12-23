@@ -1020,12 +1020,16 @@ function vCaixa(){const[a,b]=faixa(),inR=d=>d&&d>=a&&d<=b,cfg=D.config;
   <div class="row sp" style="margin-bottom:10px"><button class="btn sm sec" onclick="anda(-1)">‹</button><b class="mid">${titulo}</b><button class="btn sm sec" onclick="anda(1)">›</button></div>
   <div class="card"><div class="k">Resultado (recebido − despesas)</div><div class="big" style="color:${res<0?'var(--bad)':'var(--acc)'}">${brl(res)}</div>
    <div class="grid2" style="margin-top:10px"><div><div class="k">Manuel</div><b class="mid">${brl(res/2)}</b></div><div><div class="k">${esc(cfg.socio||'Sócio')}</div><b class="mid">${brl(res/2)}</b></div></div></div>
+  ${(()=>{if(!des.length)return'';const pm=des.filter(x=>x.pagou==='m').reduce((s,x)=>s+(+x.valor||0),0),ps=des.filter(x=>x.pagou==='s').reduce((s,x)=>s+(+x.valor||0),0),sq=dsp-pm-ps,dif=(pm-ps)/2,nS=esc(cfg.socio||'Sócio');
+    return`<div class="card"><div class="k">Acerto das despesas (cada um paga metade)</div><div class="grid2" style="margin-top:8px"><div><div class="k">Manuel pagou</div><b class="mid">${brl(pm)}</b></div><div><div class="k">${nS} pagou</div><b class="mid">${brl(ps)}</b></div></div>
+     <div style="margin-top:10px;font-weight:700;color:var(--acc)">${Math.abs(dif)<0.01?'Está tudo acertado':dif>0?`${nS} deve ${brl(dif)} para Manuel`:`Manuel deve ${brl(-dif)} para ${nS}`}</div>
+     ${sq>0.01?`<div class="hint" style="margin-top:6px">${brl(sq)} em despesas sem quem pagou ficam fora dessa conta. Toque na despesa para marcar.</div>`:''}</div>`})()}
   <div class="grid3"><div class="st"><span class="k">Recebido</span><b style="font-size:16px">${brl(rec)}</b></div><div class="st"><span class="k">Despesas</span><b style="font-size:16px">${brl(dsp)}</b></div><div class="st"><span class="k">Cortado</span><b style="font-size:16px">${n0(kf.reduce((s,k)=>s+k.total,0))} pç</b></div></div>
   <div class="hint" style="margin:6px 0 10px">Faturado no período (cortes feitos): ${brl(kf.filter(k=>!k.interno).reduce((s,k)=>s+k.valor,0))}${vi?`<br>Cortes da LOGARI e da Sandy: seriam ${brl(vi)} (só referência, não entra no a receber)`:''}</div>
   ${CX.m!=='dia'&&Object.keys(dias).length?(()=>{const ds=[];for(let d=a;d<=b&&ds.length<62;d=dstr(new Date(new Date(d+'T12:00').getTime()+864e5)))ds.push(d);return`<div class="card"><div class="row sp"><span class="k">Recebido por dia</span><span class="mut" style="font-size:11.5px">toque numa barra</span></div>${lgBarras(ds.map(d=>Math.round((dias[d]||{r:0}).r)),{lab:i=>CX.m==='semana'?DSF[new Date(ds[i]+'T12:00').getDay()]:dbr(ds[i]).slice(0,5),tit:i=>dbr(ds[i])+(dias[ds[i]]&&dias[ds[i]].d?' · despesas '+brl(dias[ds[i]].d):''),fmt:v=>brl(v),fmtCurto:v=>v>=1000?(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+'k':n0(v),fd:i=>!util(new Date(ds[i]+'T12:00'))})}<details class="lgdet"><summary>Ver dia a dia ›</summary><table><tr><th>Dia</th><th>Recebido</th><th>Despesas</th><th>Resultado</th></tr>${Object.keys(dias).sort().map(d=>`<tr onclick="CX.m='dia';CX.ref='${d}';render()"><td>${dbr(d)}</td><td>${brl(dias[d].r)}</td><td>${brl(dias[d].d)}</td><td><b>${brl(dias[d].r-dias[d].d)}</b></td></tr>`).join('')}</table></details></div>`})():''}
   <div class="grid2"><button class="btn" onclick="fEquipe()">Equipe do dia</button><button class="btn sec" onclick="fDespesa()">Outra despesa</button></div>
   <div class="k" id="cx-pag" style="margin:16px 0 6px">Recebimentos</div>${pags.length?pags.sort((p,q)=>q.data.localeCompare(p.data)).map(p=>`<div class="lin" onclick="detCorte('${p.cid}')"><span>${dbr(p.data)} · ${esc(p.cod)} · ${esc(p.cli)} <span class="mut">${esc(p.forma||'')}</span></span><b>${brl(p.valor)}</b></div>`).join(''):'<div class="mut">Nenhum</div>'}
-  <div class="k" id="cx-desp" style="margin:16px 0 6px">Despesas</div>${des.length?des.sort((p,q)=>q.data.localeCompare(p.data)).map(x=>`<div class="lin" onclick="fDespesa('${x.id}')"><span>${dbr(x.data)} · ${ehEq(x)&&x.desc?esc(x.desc):esc(x.tipo)+(x.desc?' · '+esc(x.desc):'')}</span><span class="row"><b>${brl(x.valor)}</b><button class="x" onclick="event.stopPropagation();(async()=>{if(await pergunta('Apagar despesa?'))acao('del',{tab:'despesas',id:'${x.id}'},false)})()">×</button></span></div>`).join(''):'<div class="mut">Nenhuma</div>'}
+  <div class="k" id="cx-desp" style="margin:16px 0 6px">Despesas</div>${des.length?des.sort((p,q)=>q.data.localeCompare(p.data)).map(x=>`<div class="lin" onclick="fDespesa('${x.id}')"><span>${dbr(x.data)} · ${ehEq(x)&&x.desc?esc(x.desc):esc(x.tipo)+(x.desc?' · '+esc(x.desc):'')} <span class="pill ${x.pagou?'':'warn'}">${x.pagou?'pagou '+esc(nmPag(x.pagou)):'quem pagou?'}</span></span><span class="row"><b>${brl(x.valor)}</b><button class="x" onclick="event.stopPropagation();(async()=>{if(await pergunta('Apagar despesa?'))acao('del',{tab:'despesas',id:'${x.id}'},false)})()">×</button></span></div>`).join(''):'<div class="mut">Nenhuma</div>'}
   <div class="k" id="cx-rec" style="margin:16px 0 6px">A receber (todos os cortes)</div>${ar.length?ar.map(x=>`<div class="lin" onclick="detCorte('${x.c.id}')"><span>${esc(x.c.cod)} · ${esc(cliDe(x.c.cli).nome)} <span class="pill ${x.c.retirado?'bad':'pe'}">${x.c.retirado?'retirado':status(x.c).t}</span></span><b>${brl(x.k.saldo)}</b></div>`).join(''):'<div class="mut">Tudo recebido</div>'}
   <h3 id="cx-aj" style="margin:22px 0 6px;font:700 13px var(--serif);color:var(--acc);letter-spacing:1px">AJUSTES DO CORTE</h3>
   <div class="card"><div class="grid2">  <div><label style="margin-top:0">Preço padrão/pç</label><input inputmode="decimal" value="${m2(cfg.preco??0.4)}" onchange="acao('cfg',{k:'preco',v:num(this.value)},false)"></div>
@@ -1039,8 +1043,8 @@ function vCaixa(){const[a,b]=faixa(),inR=d=>d&&d>=a&&d<=b,cfg=D.config;
 /* EQUIPE DO DIA: um valor para cada pessoa; abrir de novo no mesmo dia mostra o que já foi lançado e corrige sem duplicar */
 const EQF=['Cortador','Enfestador','Ajudante'];let EQ=null;
 const ehEq=x=>x.tipo==='Diária equipe',eqDia=d=>(D.despesas||[]).filter(x=>ehEq(x)&&x.data===d);
-function fEquipe(d){EQ={d:d||hoje(),L:[]};eqCarrega();open_(eqHTML())}
-function eqCarrega(){const ja=eqDia(EQ.d),L=[];EQF.forEach(n=>{const x=ja.find(y=>nrm2(y.desc)===nrm2(n));L.push({n,fixo:1,id:x?x.id:'',v:x?m2(x.valor):''})});
+function fEquipe(d){EQ={d:d||hoje(),L:[],pg:''};eqCarrega();open_(eqHTML())}
+function eqCarrega(){const ja=eqDia(EQ.d),L=[];EQ.pg=(ja.find(x=>x.pagou)||{}).pagou||(ja.length?'':pagUlt());EQF.forEach(n=>{const x=ja.find(y=>nrm2(y.desc)===nrm2(n));L.push({n,fixo:1,id:x?x.id:'',v:x?m2(x.valor):''})});
   ja.filter(x=>!L.some(l=>l.id===x.id)).forEach(x=>L.push({n:x.desc||'Diária equipe',id:x.id,v:m2(x.valor)}));EQ.L=L}
 function eqUlt(){const ds=(D.despesas||[]).filter(x=>ehEq(x)&&x.data<EQ.d).map(x=>x.data).sort();return ds.length?ds[ds.length-1]:''}
 function eqHTML(){const u=eqUlt(),vazio=EQ.L.every(l=>!l.v);
@@ -1049,21 +1053,28 @@ function eqHTML(){const u=eqUlt(),vazio=EQ.L.every(l=>!l.v);
   ${EQ.L.map((l,i)=>`<div class="row" style="gap:10px;margin-top:12px;align-items:center">${l.fixo?`<b style="flex:1;font-size:16px">${l.n}</b>`:`<input value="${esc(l.n)}" placeholder="Nome ou função" aria-label="Nome ou função" style="flex:1;min-width:0;margin:0" oninput="EQ.L[${i}].n=this.value">`}<span class="mut">R$</span><input inputmode="decimal" value="${esc(l.v)}" placeholder="0,00" aria-label="Valor ${esc(l.n)}" style="width:120px;flex:none;margin:0;text-align:right" oninput="EQ.L[${i}].v=this.value;eqSoma()"></div>`).join('')}
   <button class="btn sec" onclick="EQ.L.push({n:'',id:'',v:''});reopen(eqHTML())">+ Outra pessoa</button>
   <div class="st" style="margin-top:12px" id="eqs">${eqTot()}</div>
+  ${pagSel('eqpg',EQ.pg)}
   <button class="btn" onclick="eqSalva()">Salvar equipe do dia</button>
   <button class="btn sec" onclick="fDespesa()">Outra despesa (aluguel, material, frete)</button>`}
 function eqTot(){const t=EQ.L.reduce((s,l)=>s+(num(l.v)||0),0);return `<span class="k">Total do dia</span><b>${brl(t)}</b><div class="mut" style="font-size:12.5px">${brl(t/2)} para Manuel e ${brl(t/2)} para ${esc((D.config||{}).socio||'Sócio')}</div>`}
 function eqSoma(){const e=$('#eqs');if(e)e.innerHTML=eqTot()}
 function eqRepete(){const u=eqUlt();EQ.L=EQF.map(n=>({n,fixo:1,id:'',v:''}));eqDia(u).forEach(x=>{const l=EQ.L.find(y=>nrm2(y.n)===nrm2(x.desc));if(l)l.v=m2(x.valor);else EQ.L.push({n:x.desc||'Diária equipe',id:'',v:m2(x.valor)})});reopen(eqHTML())}
-function eqSalva(){const ja=eqDia(EQ.d),A=[];for(const l of EQ.L){const v=num(l.v)||0;if(v>0&&!String(l.n).trim())return toast('Diga quem é a pessoa de '+brl(v));
-    const x=ja.find(y=>y.id===l.id);if(v>0){if(!x||x.valor!==v||x.desc!==l.n.trim())A.push(['put',{tab:'despesas',rec:{id:l.id||uid(),data:EQ.d,tipo:'Diária equipe',desc:l.n.trim(),valor:v}}])}else if(x)A.push(['del',{tab:'despesas',id:l.id}])}
+function eqSalva(){const ja=eqDia(EQ.d),A=[],pg=pagLe('eqpg');if(EQ.L.some(l=>num(l.v)>0)&&!pg)return toast('Diga quem pagou a equipe');for(const l of EQ.L){const v=num(l.v)||0;if(v>0&&!String(l.n).trim())return toast('Diga quem é a pessoa de '+brl(v));
+    const x=ja.find(y=>y.id===l.id);if(v>0){if(!x||x.valor!==v||x.desc!==l.n.trim()||x.pagou!==pg)A.push(['put',{tab:'despesas',rec:{id:l.id||uid(),data:EQ.d,tipo:'Diária equipe',desc:l.n.trim(),valor:v,pagou:pg}}])}else if(x)A.push(['del',{tab:'despesas',id:l.id}])}
   if(!A.length)return EQ.L.some(l=>num(l.v)>0)?close_():toast('Preencha pelo menos um valor');
   A.forEach(([a,p])=>acao(a,p,false));close_()}
 let DSP=null;
+/* quem pagou a despesa: 'm' = Manuel, 's' = sócia (nome nos ajustes) */
+const nmPag=p=>p==='s'?((D.config||{}).socio||'Sócio'):p==='m'?'Manuel':'';
+const pagUlt=()=>{const L=(D.despesas||[]).filter(x=>x.pagou).sort((a,b)=>(a.data||'').localeCompare(b.data||''));return L.length?L[L.length-1].pagou:'m'};
+const pagSel=(id,v)=>`<label>Quem pagou</label><div class="chips" id="${id}">${['m','s'].map(p=>`<button type="button" class="${v===p?'on':''}" data-p="${p}" onclick="[...this.parentNode.children].forEach(b=>b.classList.toggle('on',b===this))">${esc(nmPag(p))}</button>`).join('')}</div>`;
+const pagLe=id=>{const b=document.querySelector('#'+id+' button.on');return b?b.dataset.p:''};
 function fDespesa(id){const x=id?(D.despesas||[]).find(y=>y.id===id):null;if(x&&ehEq(x))return fEquipe(x.data);DSP=x?x.id:'';const T=['Aluguel','Custo fixo','Material','Frete','Outra'],t=x?x.tipo:T[0];if(!T.includes(t))T.push(t);
   open_(`<h2>${x?'Editar despesa':'Outra despesa'}</h2><label>Tipo</label><select id="dt">${T.map(o=>`<option ${o===t?'selected':''}>${esc(o)}</option>`).join('')}</select>
   <label>Valor (R$)</label><input id="dv" inputmode="decimal" placeholder="0,00" value="${x?m2(x.valor):''}"><label>Descrição (opcional)</label><input id="dd" placeholder="Ex.: papel do risco" value="${esc(x?x.desc||'':'')}"><label>Data</label><input id="dda" type="date" value="${x?x.data:hoje()}">
+  ${pagSel('dpg',x?x.pagou||'':pagUlt())}
   <button class="btn" onclick="salvaDesp()">Salvar</button>`)}
-function salvaDesp(){const v=num($('#dv').value);if(!(v>0))return toast('Valor');acao('put',{tab:'despesas',rec:{id:DSP||uid(),data:$('#dda').value||hoje(),tipo:$('#dt').value,desc:$('#dd').value.trim(),valor:v}})}
+function salvaDesp(){const v=num($('#dv').value);if(!(v>0))return toast('Valor');const pg=pagLe('dpg');if(!pg)return toast('Diga quem pagou');acao('put',{tab:'despesas',rec:{id:DSP||uid(),data:$('#dda').value||hoje(),tipo:$('#dt').value,desc:$('#dd').value.trim(),valor:v,pagou:pg}})}
 
 /* ============ PORTAL DO CLIENTE (?c=chave) ============ */
 let PORTAL='',PDATA=null;
