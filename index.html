@@ -351,15 +351,26 @@ function calc(c){
   sacos.forEach((s,i)=>{s.n=i+1});
   return{T,cores,porT,folhas,fret,rolos,total,retalho,encT,retT,preco,valor,pago,interno:ehSocio(c),saldo:ehSocio(c)?0:Math.round((valor-pago)*100)/100,sacos}}
 // ordem do infesto: nunca repete a mesma cor seguida; se não der, entra 1 folha de outra cor para separar
-function seqInfesto(cs){const a=(cs||[]).filter(x=>+x.rolos>0).map(x=>({cor:x.cor,n:+x.rolos,tot:+x.rolos}));
+// regra do Manuel: nunca começa nem termina com cor clara (branco, marfim/off etc.): primeira e última camada sempre escura
+function ehClara(cor){return /^(branc|marfim|off|creme|cru|bege|nude|areia|gelo|perola|perolad)|clar/.test(String(cor||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim())}
+function seqInfesto(cs){const a=(cs||[]).filter(x=>+x.rolos>0).map(x=>({cor:x.cor,n:+x.rolos,tot:+x.rolos,cl:ehClara(x.cor)}));
   if(a.length<2)return[];const out=[];let last=null;
+  const D=a.reduce((s,x)=>s+(x.cl?0:x.n),0);
+  // guarda 1 rolo escuro para fechar o enfesto
+  let fim=null;if(D>=2){fim=a.filter(x=>!x.cl).sort((p,q)=>q.n-p.n||q.tot-p.tot)[0];fim.n--}
   while(a.some(x=>x.n>0)){
-    const ok=a.filter(x=>x.n>0&&x.cor!==last).sort((p,q)=>q.n-p.n||q.tot-p.tot);
+    let ok=a.filter(x=>x.n>0&&x.cor!==last);
+    if(!out.length&&D){const es=ok.filter(x=>!x.cl);if(es.length)ok=es}
+    ok.sort((p,q)=>q.n-p.n||q.tot-p.tot);
     if(ok.length){ok[0].n--;last=ok[0].cor;out.push({cor:last})}
     else{const sep=a.filter(x=>x.cor!==last).sort((p,q)=>q.tot-p.tot)[0];out.push({cor:sep.cor,sep:1});last=sep.cor}}
+  if(fim){if(last===fim.cor){const sep=a.filter(x=>x.cor!==fim.cor).sort((p,q)=>(p.cl-q.cl)||q.tot-p.tot)[0];out.push({cor:sep.cor,sep:1})}out.push({cor:fim.cor})}
+  // só 1 rolo escuro: começa com ele e fecha com 1 folha dele
+  else if(D===1&&last){const e=a.find(x=>!x.cl);if(e&&last!==e.cor)out.push({cor:e.cor,sep:1})}
+  if(!D)out.aviso='Só tem cor clara neste corte: não dá para começar e terminar com cor escura.';
   return out}
 function seqHtml(cs){const q=seqInfesto(cs);if(!q.length)return'';let n=0;
-  return`<div class="seq">${q.map(x=>x.sep?`<span class="sepf">${dot(x.cor)}1 folha de ${esc(x.cor)}</span>`:`<span><em>${++n}</em>${dot(x.cor)}1 rolo ${esc(x.cor)}</span>`).join('')}</div>${q.some(x=>x.sep)?'<div class="hint">“1 folha” = só uma folha dessa cor para separar, sem gastar o rolo.</div>':''}`}
+  return`<div class="seq">${q.map(x=>x.sep?`<span class="sepf">${dot(x.cor)}1 folha de ${esc(x.cor)}</span>`:`<span><em>${++n}</em>${dot(x.cor)}1 rolo ${esc(x.cor)}</span>`).join('')}</div>${q.some(x=>x.sep)?'<div class="hint">“1 folha” = só uma folha dessa cor para separar, sem gastar o rolo.</div>':''}${q.aviso?`<div class="hint" style="color:var(--warn)">⚠️ ${q.aviso}</div>`:''}`}
 // estado da etapa pela ORDEM dos lançamentos (não pelo relógio de cada celular)
 // "desfazer" (t:'x') cancela o último lançamento da mesma etapa
 function logV(c){const o=[];for(const l of (c.log||[])){if(l.t==='x'){for(let j=o.length-1;j>=0;j--)if(o[j].e===l.e){o.splice(j,1);break}}else o.push(l)}return o}
@@ -891,7 +902,7 @@ async function etiquetas(id,n){const c0=corteDe(id),c=n?Object.assign({},c0,{pac
   }catch(e){loading(false);toast(e.message)}}
 
 async function fichaInfesto(id,obj){const c=obj||corteDe(id),cl=cliDe(c.cli)||{};let q=seqInfesto(c.cores);
-  if(!q.length){const u=(c.cores||[]).filter(x=>+x.rolos>0)[0];if(u)q=Array.from({length:+u.rolos},()=>({cor:u.cor}))}
+  if(!q.length){const u=(c.cores||[]).filter(x=>+x.rolos>0)[0];if(u){q=Array.from({length:+u.rolos},()=>({cor:u.cor}));if(ehClara(u.cor))q.aviso='Só tem cor clara neste corte: não dá para começar e terminar com cor escura.'}}
   if(!q.length)return toast('Esse corte ainda não tem rolos por cor');loading(true,'Gerando ordem do infesto…');try{
   // ficha 10x15 cm na térmica: ordem do infesto com caixinha para marcar cada rolo terminado
   const J=await libPDF(),doc=new J({unit:'mm',format:[100,150],orientation:'portrait'}),W=100,m=6,nR=q.filter(x=>!x.sep).length;
@@ -909,7 +920,8 @@ async function fichaInfesto(id,obj){const c=obj||corteDe(id),cl=cliDe(c.cli)||{}
     else{n++;doc.setFont('helvetica','bold');doc.setFontSize(fz);doc.text(n+'º',x0+bx+3,cy+fz*.13);doc.text(x.cor,x0+bx+3+fz*.85,cy+fz*.13);
       if(cols<2){doc.setFont('helvetica','normal');doc.setFontSize(Math.min(10,fz*.66));doc.text('1 rolo',x0+cw,cy+fz*.1,{align:'right'})}}
     doc.setLineWidth(.2);doc.line(x0,y+RH,x0+cw,y+RH)});
-  if(q.some(x=>x.sep)){doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.text('"1 folha" = só uma folha para separar, sem gastar o rolo.',m,147)}
+  if(q.aviso){doc.setFont('helvetica','bold');doc.setFontSize(8);doc.text(doc.splitTextToSize('ATENÇÃO: '+q.aviso,W-2*m).slice(0,1),m,147)}
+  else if(q.some(x=>x.sep)){doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.text('"1 folha" = só uma folha para separar, sem gastar o rolo.',m,147)}
   const blob=doc.output('blob');loading(false);entregaPDF(new File([blob],`Infesto ${c.cod}.pdf`,{type:'application/pdf'}),'Ordem do infesto pronta')
   }catch(e){loading(false);toast(e.message)}}
 
