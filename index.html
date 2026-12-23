@@ -1015,15 +1015,35 @@ function vCaixa(){const[a,b]=faixa(),inR=d=>d&&d>=a&&d<=b,cfg=D.config;
   const titulo=CX.m==='dia'?dbrY(a):CX.m==='semana'?dbr(a)+' a '+dbr(b):['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'][+a.slice(5,7)-1]+' '+a.slice(0,4);
   const dias={};pags.forEach(p=>{(dias[p.data]=dias[p.data]||{r:0,d:0}).r+=+p.valor||0});des.forEach(x=>{(dias[x.data]=dias[x.data]||{r:0,d:0}).d+=+x.valor||0});
   const ar=D.cortes.map(c=>({c,k:calc(c)})).filter(x=>x.k.saldo>0.01&&x.k.valor>0).sort((p,q)=>(p.c.data||'').localeCompare(q.c.data||''));
-  return`<div class="chips" aria-label="Ir para">${[['cx-rec','A receber'],['cx-pag','Recebimentos'],['cx-desp','Despesas'],['cx-aj','Ajustes do corte']].map(([i,n])=>`<button onclick="irA('caixa','${i}')">${n} ↓</button>`).join('')}</div>
+  return`<div class="chips" aria-label="Ir para">${[['cx-fech','Fechamento'],['cx-rec','A receber'],['cx-pag','Recebimentos'],['cx-desp','Despesas'],['cx-aj','Ajustes do corte']].map(([i,n])=>`<button onclick="irA('caixa','${i}')">${n} ↓</button>`).join('')}</div>
   <div class="chips">${[['dia','Dia'],['semana','Semana'],['mes','Mês']].map(([k,n])=>`<button class="${CX.m===k?'on':''}" onclick="CX.m='${k}';render()">${n}</button>`).join('')}</div>
   <div class="row sp" style="margin-bottom:10px"><button class="btn sm sec" onclick="anda(-1)">‹</button><b class="mid">${titulo}</b><button class="btn sm sec" onclick="anda(1)">›</button></div>
   <div class="card"><div class="k">Resultado (recebido − despesas)</div><div class="big" style="color:${res<0?'var(--bad)':'var(--acc)'}">${brl(res)}</div>
    <div class="grid2" style="margin-top:10px"><div><div class="k">Manuel</div><b class="mid">${brl(res/2)}</b></div><div><div class="k">${esc(cfg.socio||'Sócio')}</div><b class="mid">${brl(res/2)}</b></div></div></div>
-  ${(()=>{if(!des.length)return'';const pm=des.filter(x=>x.pagou==='m').reduce((s,x)=>s+(+x.valor||0),0),ps=des.filter(x=>x.pagou==='s').reduce((s,x)=>s+(+x.valor||0),0),sq=dsp-pm-ps,dif=(pm-ps)/2,nS=esc(cfg.socio||'Sócio');
-    return`<div class="card"><div class="k">Acerto das despesas (cada um paga metade)</div><div class="grid2" style="margin-top:8px"><div><div class="k">Manuel pagou</div><b class="mid">${brl(pm)}</b></div><div><div class="k">${nS} pagou</div><b class="mid">${brl(ps)}</b></div></div>
-     <div style="margin-top:10px;font-weight:700;color:var(--acc)">${Math.abs(dif)<0.01?'Está tudo acertado':dif>0?`${nS} deve ${brl(dif)} para Manuel`:`Manuel deve ${brl(-dif)} para ${nS}`}</div>
-     ${sq>0.01?`<div class="hint" style="margin-top:6px">${brl(sq)} em despesas sem quem pagou ficam fora dessa conta. Toque na despesa para marcar.</div>`:''}</div>`})()}
+  ${(()=>{if(!des.length&&!fat.length)return'';
+    /* fechamento justo: as despesas viram custo por peça; o corte de cada sócio é pago a preço de custo
+       (não dá lucro a ninguém) e o lucro dos clientes é meio a meio */
+    const dono=c=>{const n=nrm2((cliDe(c.cli)||{}).nome);return n==='logari'?'m':n==='sandy'?'s':''};
+    const pc={c:0,m:0,s:0};let F=0;fat.forEach((c,i)=>{const k=kf[i],d=dono(c);pc[d||'c']+=k.total||0;if(!d)F+=k.valor||0});
+    const P=pc.c+pc.m+pc.s,cpp=P?dsp/P:0,cC=pc.c*cpp,L=F-cC,parM=pc.m*cpp+cC/2,parS=pc.s*cpp+cC/2;
+    const pm=des.filter(x=>x.pagou==='m').reduce((s,x)=>s+(+x.valor||0),0),ps=des.filter(x=>x.pagou==='s').reduce((s,x)=>s+(+x.valor||0),0),sq=dsp-pm-ps,dif=pm-parM,nS=esc(cfg.socio||'Sócio');
+    const ln=(a,b,f)=>`<div class="lin" style="cursor:default${f?';font-weight:700':''}"><span>${a}</span><b>${b}</b></div>`;
+    return`<div class="card" id="cx-fech"><div class="k">Fechamento do período</div>
+     ${ln('Despesas do período',brl(dsp))}
+     ${ln(`Peças cortadas · clientes ${n0(pc.c)} · Manuel ${n0(pc.m)} · ${nS} ${n0(pc.s)}`,n0(P))}
+     ${ln('Custo por peça (despesas ÷ peças)',P?'R$ '+cpp.toLocaleString('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3}):'—')}
+     <div class="k" style="margin-top:12px">Lucro dos clientes (meio a meio)</div>
+     ${ln('Faturado dos clientes',brl(F))}${ln('− custo das peças dos clientes',brl(cC))}${ln('Lucro',brl(L),1)}
+     <div class="grid2" style="margin-top:6px"><div><div class="k">Manuel</div><b class="mid">${brl(L/2)}</b></div><div><div class="k">${nS}</div><b class="mid">${brl(L/2)}</b></div></div>
+     <div class="k" style="margin-top:12px">Quanto cada um paga das despesas</div>
+     <table style="margin-top:6px"><tr><th></th><th>Manuel</th><th>${nS}</th></tr>
+      <tr><td>Próprio corte a preço de custo</td><td>${brl(pc.m*cpp)}</td><td>${brl(pc.s*cpp)}</td></tr>
+      <tr><td>Metade do custo dos clientes</td><td>${brl(cC/2)}</td><td>${brl(cC/2)}</td></tr>
+      <tr class="tot"><td>Parte de cada um</td><td>${brl(parM)}</td><td>${brl(parS)}</td></tr>
+      <tr><td>Já pagou no período</td><td>${brl(pm)}</td><td>${brl(ps)}</td></tr></table>
+     <div style="margin-top:10px;font-weight:700;color:var(--acc)">${sq>0.01?'Marque quem pagou todas as despesas para fechar o acerto':Math.abs(dif)<0.01?'Está tudo acertado':dif>0?`${nS} deve ${brl(dif)} para Manuel`:`Manuel deve ${brl(-dif)} para ${nS}`}</div>
+     ${sq>0.01?`<div class="hint" style="margin-top:6px">${brl(sq)} em despesas ainda sem quem pagou. Toque na despesa para marcar.</div>`:''}
+     <div class="hint" style="margin-top:6px">Cortes da LOGARI contam como do Manuel e os da Sandy como dela. Use o filtro Mês para o fechamento mensal.</div></div>`})()}
   <div class="grid3"><div class="st"><span class="k">Recebido</span><b style="font-size:16px">${brl(rec)}</b></div><div class="st"><span class="k">Despesas</span><b style="font-size:16px">${brl(dsp)}</b></div><div class="st"><span class="k">Cortado</span><b style="font-size:16px">${n0(kf.reduce((s,k)=>s+k.total,0))} pç</b></div></div>
   <div class="hint" style="margin:6px 0 10px">Faturado no período (cortes feitos): ${brl(kf.filter(k=>!k.interno).reduce((s,k)=>s+k.valor,0))}${vi?`<br>Cortes da LOGARI e da Sandy: seriam ${brl(vi)} (só referência, não entra no a receber)`:''}</div>
   ${CX.m!=='dia'&&Object.keys(dias).length?(()=>{const ds=[];for(let d=a;d<=b&&ds.length<62;d=dstr(new Date(new Date(d+'T12:00').getTime()+864e5)))ds.push(d);return`<div class="card"><div class="row sp"><span class="k">Recebido por dia</span><span class="mut" style="font-size:11.5px">toque numa barra</span></div>${lgBarras(ds.map(d=>Math.round((dias[d]||{r:0}).r)),{lab:i=>CX.m==='semana'?DSF[new Date(ds[i]+'T12:00').getDay()]:dbr(ds[i]).slice(0,5),tit:i=>dbr(ds[i])+(dias[ds[i]]&&dias[ds[i]].d?' · despesas '+brl(dias[ds[i]].d):''),fmt:v=>brl(v),fmtCurto:v=>v>=1000?(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+'k':n0(v),fd:i=>!util(new Date(ds[i]+'T12:00'))})}<details class="lgdet"><summary>Ver dia a dia ›</summary><table><tr><th>Dia</th><th>Recebido</th><th>Despesas</th><th>Resultado</th></tr>${Object.keys(dias).sort().map(d=>`<tr onclick="CX.m='dia';CX.ref='${d}';render()"><td>${dbr(d)}</td><td>${brl(dias[d].r)}</td><td>${brl(dias[d].d)}</td><td><b>${brl(dias[d].r-dias[d].d)}</b></td></tr>`).join('')}</table></details></div>`})():''}
