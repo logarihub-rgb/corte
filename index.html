@@ -170,7 +170,7 @@ input,select,textarea{font-size:17px!important;min-height:46px;border-radius:12p
   </div>
   <div id="lgPINb" style="display:none">
   <p class="mut" style="margin:0 0 10px">Digite seu PIN</p>
-  <input id="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" onkeydown="if(event.key==='Enter')entrar()">
+  <input id="pin" type="text" style="-webkit-text-security:disc" inputmode="numeric" maxlength="8" autocomplete="off" onkeydown="if(event.key==='Enter')entrar()">
   <button class="btn" onclick="entrar()">Entrar</button>
   <button class="btn sec" style="font-size:13px" onclick="lgNS()">Entrar com nome e senha</button>
   </div>
@@ -405,7 +405,7 @@ const PAPN={admin:'sócio',equipe:'equipe'};
 function contas(){if(PORTAL)return;const L=lstContas(),ks=Object.keys(L);
   let h=`<h2>Trocar de conta</h2><div class="k">Contas salvas neste aparelho</div>`;
   h+=ks.map(k=>`<div class="item" style="display:flex;justify-content:space-between;align-items:center" onclick="mudaConta('${esc(k)}')"><b>${esc(L[k].nome)}</b><span class="pill ${k===PIN?'ok':''}">${k===PIN?'em uso':esc(PAPN[L[k].papel]||L[k].papel||'')}</span></div>`).join('');
-  h+=`<label>Entrar com outro PIN</label><div class="row" style="gap:8px"><input id="npin" type="password" inputmode="numeric" placeholder="PIN" style="flex:1"><button class="btn" style="width:auto" onclick="novoPin()">Entrar</button></div>`;
+  h+=`<label>Entrar com outro PIN</label><div class="row" style="gap:8px"><input id="npin" type="text" autocomplete="off" inputmode="numeric" placeholder="PIN" style="flex:1;-webkit-text-security:disc"><button class="btn" style="width:auto" onclick="novoPin()">Entrar</button></div>`;
   if(ADM()){const C=(D.clientes||[]).filter(c=>c.chave);if(C.length)h+=`<h3>Ver como cliente</h3><div class="k">Abre o portal exatamente como o cliente vê</div>`+C.map(c=>`<div class="item" style="display:flex;justify-content:space-between;align-items:center" onclick="location.href='./?c=${encodeURIComponent(c.chave)}&v=1'"><b>${esc(c.nome)}</b><span class="mut">abrir ›</span></div>`).join('')}
   open_(h)}
 function mudaConta(pin){if(pin===PIN)return close_();store('cor_pin',pin);location.reload()}
@@ -837,7 +837,7 @@ function vClientes(){const L=(D.clientes||[]).slice().sort((a,b)=>a.nome.localeC
 function linkPortal(c){return location.href.split('?')[0].split('#')[0]+'?c='+c.chave}
 /* ---- TECIDO DO CLIENTE: compras do app Tecido que já podem ser cortadas ---- */
 const TEC_API='https://script.google.com/macros/s/AKfycbyQv3EXg8p4_41qEuMetFS5D7rf9SCjlbpyPJ3i71U3NaOEJM9qj5SaHOn49GnSwUYc/exec';
-const TECV={lista:null,t:0,err:''};try{const x=JSON.parse(localStorage.getItem('cor_tecv')||'null');if(x){TECV.lista=x.lista;TECV.t=x.t}}catch(e){}
+const TECV={lista:null,t:0,err:''};try{const x=JSON.parse(localStorage.getItem('cor_tecv2')||'null');if(x){TECV.lista=x.lista;TECV.t=x.t}}catch(e){}
 async function tecCompras(){let pin=null;try{pin=localStorage.getItem('tec_pin')}catch(e){}
   if(!pin){pin=prompt('Senha (PIN) do app Tecido:');if(!pin)throw new Error('Sem a senha do app Tecido.')}
   const r=await fetch(TEC_API,{method:'POST',body:JSON.stringify({pin,action:'dados',p:{force:false,ev:''}}),redirect:'follow'});const j=await r.json();
@@ -845,15 +845,16 @@ async function tecCompras(){let pin=null;try{pin=localStorage.getItem('tec_pin')
   try{localStorage.setItem('tec_pin',pin)}catch(e){}
   const d=j.data;const rolDe=v=>(v.rolos||[]).length?v.rolos:Object.entries(v.entregue||{}).flatMap(([c,q])=>Array.from({length:+q||0},()=>({cor:c,kg:0})));
   TECV.lista=[...(d.vendas||[]),...((d.inv&&d.inv.retiradas)||[])].filter(v=>rolDe(v).length).map(v=>({cod:codCompra(v),cliente:v.cliente,data:v.data,tipo:v.tipo,pago:quitada(v),rolos:rolDe(v).map(r=>({cor:r.cor,kg:+r.kg||0}))}));
-  TECV.t=Date.now();TECV.err='';try{localStorage.setItem('cor_tecv',JSON.stringify({lista:TECV.lista,t:TECV.t}))}catch(e){}return TECV.lista}
+  TECV.t=Date.now();TECV.err='';try{localStorage.setItem('cor_tecv2',JSON.stringify({lista:TECV.lista,t:TECV.t}))}catch(e){}return TECV.lista}
 const nrm2=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
-function codCompra(v){const p=String(v.protocolo||'');return p&&!/enviando/.test(p)?p:(v.tipo==='pronta'?'PE':'EN')+'-'+String(v.aba||'').replace(/\s+/g,'').slice(0,8)+'-'+v.linha}
+/* o protocolo recomeça todo mês (PRT|01-28 existe em novembro e em dezembro), por isso o código leva o mês da aba */
+function codCompra(v){const p=String(v.protocolo||'');const m=String(v.aba||'').replace(/^\s*controle de vendas\s*/i,'').trim();return p&&!/enviando/.test(p)?p+(m?' '+m[0].toUpperCase()+m.slice(1).toLowerCase():''):(v.tipo==='pronta'?'PE':'EN')+'-'+String(v.aba||'').replace(/\s+/g,'').slice(0,8)+'-'+v.linha}
 function quitada(v){if(/^\s*logari\s*$/i.test(v.cliente||''))return true;if(v.pago)return true;const t=(v.tipo==='pronta'?+v.valorReal||0:(+v.valorReal||+v.estimado||0))+(+v.frete||0);return t>0&&(+v.recebido||0)>=t-0.01}
 function dispCompra(v){const u={},cap=c=>{c=String(c||'').trim();return c?c[0].toUpperCase()+c.slice(1).toLowerCase():c};(D.cortes||[]).filter(c=>c.compra===v.cod).forEach(c=>(c.cores||[]).forEach(x=>u[cap(x.cor)]=(u[cap(x.cor)]||0)+(+x.rolos||0)));
   (D.cortes||[]).forEach(c=>(c.compras||[]).filter(x=>x.cod===v.cod).forEach(x=>u[cap(x.cor)]=(u[cap(x.cor)]||0)+1));
   const t={};v.rolos.forEach(r=>{const c=r.cor[0].toUpperCase()+r.cor.slice(1);t[c]=(t[c]||0)+1});const o={};Object.keys(t).forEach(c=>{const n=t[c]-(u[c]||0);if(n>0)o[c]=n});return o}
 function tecDoCli(c){if(!TECV.lista)return `<button class="btn sec" onclick="tecCompras().then(()=>detCliente('${c.id}')).catch(e=>toast(e.message))">🧵 Ver tecido dele no app Tecido</button>`;
-  const MK=(v=>{if(v&&typeof v==='object')return v;try{const o=JSON.parse(v||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}})(D.config&&D.config.tecSandel);const L=TECV.lista.filter(v=>nrm2(v.cliente)===nrm2(c.nome)&&MK[v.cod]).map(v=>({v,d:dispCompra(v)})).filter(x=>Object.keys(x.d).length);
+  const MK=tecMarcas();const L=TECV.lista.filter(v=>nrm2(v.cliente)===nrm2(c.nome)&&MK[v.cod]).map(v=>({v,d:dispCompra(v)})).filter(x=>Object.keys(x.d).length);
   if(!L.length)return '<div class="mut">Nenhum tecido liberado. No app Tecido, abra a compra e toque em Corte Sandel.</div>';
   return L.map(({v,d})=>`<div class="card" style="padding:10px"><div class="row sp"><b>Compra ${esc(v.cod)}</b><span class="mut">${dbr(v.data)}</span></div><div style="margin:4px 0">${Object.entries(d).map(([k,n])=>`${dot(k)} ${esc(k)} <b>${n}</b>`).join(' · ')}</div><button class="btn sm${v.pago?'':' sec'}" onclick="cortarCompra('${c.id}','${esc(v.cod)}')">${v.pago?'✂️ Cortar este tecido':'Colocar na fila (corte só depois de pagar)'}</button></div>`).join('')}
 function cortarCompra(cli,cod){const v=(TECV.lista||[]).find(x=>x.cod===cod);if(!v)return;const d=dispCompra(v);fCorte(null);
@@ -957,7 +958,7 @@ function previsoes(){const cap=Math.max(1,+(D.config||{}).caprol||20),P={};let d
 const DSF=['dom','seg','ter','qua','qui','sex','sáb'];
 const dsem=d=>DSF[new Date(d+'T12:00').getDay()]+' '+dbr(d);
 /* pedidos marcados como "Corte Sandel" no app Tecido: aparecem na fila; só libera o corte quando a compra está paga */
-function tecMarcas(){const v=D.config&&D.config.tecSandel;if(v&&typeof v==='object')return v;try{const o=JSON.parse(v||'{}');return o&&typeof o==='object'?o:{}}catch(e){return {}}}
+function tecMarcas(){let o=D.config&&D.config.tecSandel;if(typeof o!=='object'||!o)try{o=JSON.parse(o||'{}')}catch(e){o={}}const r={};Object.keys(o||{}).forEach(k=>r[/^PRT\|[\d-]+$/.test(k)?k+' Dezembro':k]=o[k]);return r}/* marca antiga, sem o mês: era de dezembro */
 let TEC_BUSCA=0;
 function tecAuto(){let pin=null;try{pin=localStorage.getItem('tec_pin')}catch(e){}if(!pin||Date.now()-TEC_BUSCA<120000||Date.now()-TECV.t<120000)return;TEC_BUSCA=Date.now();
   tecCompras().then(()=>{if(TAB==='fila'&&!$('.sheet'))render()}).catch(()=>{})}
@@ -996,8 +997,8 @@ document.addEventListener('focusout',e=>{const t=e.target;if(t.tagName==='INPUT'
 function inicia(){const q=new URLSearchParams(location.search),c=q.get('c');
   if(c){portal(c);if(q.get('v'))voltaPortal();return}
   if(DEMO)$('#ldemo').textContent='Demonstração: PIN 1234 (Manuel), 5678 (sócio) ou 1111 (equipe)';
-  const p=getStore('cor_pin');/* PIN antigo desligado no Corte: tokens dos outros apps nunca valem aqui e cada tentativa contava como senha errada */const lgL=[];(async()=>{if(p){$('#pin').value=p;entrar();return}
-    if(lgL.length){const le=$('#lerr');if(le)le.textContent='Entrando…';const ok=await Promise.any(lgL.map(q=>fetch(API,{method:'POST',body:JSON.stringify({pin:q,action:'login',p:{}})}).then(r=>r.json()).then(j=>{if(!j||!j.ok)throw 0;return q}))).catch(()=>null);if(le)le.textContent='';if(ok){$('#pin').value=ok;entrar();return}}
+  const p=getStore('cor_pin');/* PIN antigo desligado no Corte: tokens dos outros apps nunca valem aqui e cada tentativa contava como senha errada */const lgL=[];(async()=>{if(p){entrar(p);return}/* nunca escrever o código no campo: o Chrome oferecia atualizar a senha */
+    if(lgL.length){const le=$('#lerr');if(le)le.textContent='Entrando…';const ok=await Promise.any(lgL.map(q=>fetch(API,{method:'POST',body:JSON.stringify({pin:q,action:'login',p:{}})}).then(r=>r.json()).then(j=>{if(!j||!j.ok)throw 0;return q}))).catch(()=>null);if(le)le.textContent='';if(ok){entrar(ok);return}}
     $('#pin').value=''})();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',inicia);else setTimeout(inicia,0);
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
