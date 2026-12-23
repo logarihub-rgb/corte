@@ -875,6 +875,18 @@ async function etiquetas(id,n){const c0=corteDe(id),c=n?Object.assign({},c0,{pac
     doc.setFontSize(11);doc.text(doc.splitTextToSize(cs.join(' · '),W-2*m).slice(0,2),m,116);
     if(s.ret){doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('RETALHO',W-m,128,{align:'right'})}
     doc.setFillColor(0);doc.rect(m,132,W-2*m,13,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text('SACO '+s.n+' DE '+N,W/2,141,{align:'center'})});
+  // corte sem retalho: sai também a etiqueta de retalho, para guardar as pontas e cortar depois
+  if(!k.retT){if(N)doc.addPage([100,150],'portrait');doc.setTextColor(0);doc.setDrawColor(0);doc.setLineWidth(.6);
+    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('SANDEL',m,10);doc.setFont('helvetica','normal');doc.text(dbrY(c.data),W-m,10,{align:'right'});
+    doc.setFillColor(0);doc.rect(m,14,W-2*m,16,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(24);doc.text('RETALHO',W/2,25.5,{align:'center'});doc.setTextColor(0);
+    doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('PONTAS GUARDADAS PARA CORTAR DEPOIS',W/2,37,{align:'center'});
+    doc.setFontSize(26);doc.text(c.cod,m,50);doc.setFont('helvetica','normal');doc.setFontSize(12);doc.text(doc.splitTextToSize(cl.nome||'',W-2*m).slice(0,1),m,57);
+    doc.setFont('helvetica','bold');doc.setFontSize(16);doc.text(doc.splitTextToSize((c.modelo||'')+(c.ref?' · '+c.ref:''),W-2*m).slice(0,1),m,66);
+    doc.line(m,70,W-m,70);doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text('CORES DO CORTE',m,77);
+    doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text(doc.splitTextToSize(k.cores.map(x=>x.cor).join(' · ')||'—',W-2*m).slice(0,3),m,84);
+    doc.line(m,99,W-m,99);doc.setFont('helvetica','normal');doc.setFontSize(10);
+    doc.text('QUANTIDADE / METRAGEM',m,106);doc.setLineWidth(.4);doc.line(m,116,W-m,116);
+    doc.text('OBSERVAÇÃO',m,124);doc.line(m,134,W-m,134);doc.line(m,143,W-m,143)}
   const blob=doc.output('blob');loading(false);entregaPDF(new File([blob],`Etiquetas ${c.cod}.pdf`,{type:'application/pdf'}),'Etiquetas prontas')
   }catch(e){loading(false);toast(e.message)}}
 
