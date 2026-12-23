@@ -591,14 +591,27 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
     <button class="btn sec" onclick="fCorte('${id}')">Editar corte</button><button class="btn bad" onclick="excluiCorte('${id}')">Excluir corte</button>`;
   return h}
 let EMB=null;
-function fEmb(id){const c=corteDe(id),P=pk(c),n=P.n||2;EMB={id,n,vol:P.vol||volSug(c,n),auto:!P.vol};open_(htmlEmb())}
-function htmlEmb(){const c=corteDe(EMB.id);
-  const st=(f)=>`<div class="step"><button onclick="EMB.${f}=Math.max(1,(+EMB.${f}||1)-1);${f==='n'?'if(EMB.auto)EMB.vol=volSug(corteDe(EMB.id),EMB.n);':'EMB.auto=0;'}reopen(htmlEmb())">−</button><input inputmode="numeric" value="${EMB[f]}" onchange="EMB.${f}=Math.max(1,num(this.value));${f==='n'?'if(EMB.auto)EMB.vol=volSug(corteDe(EMB.id),EMB.n);':'EMB.auto=0;'}reopen(htmlEmb())"><button onclick="EMB.${f}=(+EMB.${f}||0)+1;${f==='n'?'if(EMB.auto)EMB.vol=volSug(corteDe(EMB.id),EMB.n);':'EMB.auto=0;'}reopen(htmlEmb())">+</button></div>`;
-  return`<h2>Embalagem</h2><div class="mut">${esc(c.cod)} · ${esc(c.modelo||'')}</div>
-  <div class="lin" style="margin-top:14px"><span class="nm"><b>Quantos packs em cada saco?</b></span>${st('n')}</div>
-  <div class="lin"><span class="nm"><b>Quantos sacos (volumes)?</b></span>${st('vol')}</div>
-  <button class="btn" onclick="salvaEmb()">Finalizar embalagem</button>`}
-function salvaEmb(){const E=EMB,c=corteDe(E.id);acao('set',{tab:'cortes',id:E.id,campo:'packs',valor:{n:E.n,vol:E.vol}},false);
+// embalagem: só pergunta quantos packs cabem num saco; o app monta os sacos e as etiquetas na hora
+function fEmb(id){const c=corteDe(id),P=pk(c);EMB={id,n:P.n||0};open_(htmlEmb())}
+function embCalc(){const c=corteDe(EMB.id);return calc(Object.assign({},c,{packs:{n:EMB.n||0,vol:0}}))}
+function htmlEmb(){const c=corteDe(EMB.id),n=EMB.n||0,k=embCalc();
+  let h=`<h2>Embalagem</h2><div class="mut">${esc(c.cod)} · ${esc(c.modelo||'')}</div>
+  <div style="margin-top:14px"><b>Quantos packs cabem em um saco?</b></div>
+  <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">${[1,2,3,4,5].map(x=>`<button class="btn ${n===x?'':'sec'}" style="width:auto;min-width:54px;font-size:20px;padding:10px 0;margin:0" onclick="EMB.n=${x};reopen(htmlEmb())">${x}</button>`).join('')}
+  <button class="btn ${n>5?'':'sec'}" style="width:auto;min-width:54px;font-size:16px;padding:10px 8px;margin:0" onclick="EMB.n=Math.max(6,n6());reopen(htmlEmb())">${n>5?n:'6+'}</button></div>`;
+  if(n>5)h+=`<div class="row" style="gap:8px;margin-top:6px"><button class="btn sm sec" style="width:auto" onclick="EMB.n=Math.max(6,EMB.n-1);reopen(htmlEmb())">−</button><button class="btn sm sec" style="width:auto" onclick="EMB.n++;reopen(htmlEmb())">+</button></div>`;
+  if(!n)return h+`<div class="hint" style="margin-top:10px">Toque no número e as etiquetas aparecem prontas para imprimir.</div>`;
+  if(!k.folhas)return h+`<div class="hint" style="margin-top:12px">Para montar as etiquetas falta lançar as folhas de cada cor.</div><button class="btn" onclick="fFolhas('${EMB.id}')">Lançar folhas</button>`;
+  const S=k.sacos;
+  h+=`<div class="st" style="margin-top:14px"><span class="k">${n} pack${n>1?'s':''} por saco</span><b>${S.length} saco${S.length>1?'s':''} · ${S.length} etiqueta${S.length>1?'s':''}</b></div>
+  <button class="btn" style="margin-top:10px" onclick="embImprime()">🖨 Imprimir ${S.length} etiqueta${S.length>1?'s':''} (10x15)</button>
+  <table style="margin-top:8px"><tr><th>Saco</th><th>Tam.</th><th>Packs</th><th>Peças</th></tr>${S.map(s=>`<tr><td>${s.n}</td><td>${esc(s.tam)}${s.ret?' <span class="pill">retalho</span>':''}</td><td>${s.packs}</td><td>${n0(s.pecas)}</td></tr>`).join('')}</table>
+  <button class="btn sec" onclick="salvaEmb()">Finalizar embalagem</button>`;
+  return h}
+function n6(){return EMB.n>5?EMB.n:6}
+function embGrava(){const k=embCalc();acao('set',{tab:'cortes',id:EMB.id,campo:'packs',valor:{n:EMB.n,vol:k.sacos.length}},false)}
+function embImprime(){embGrava();etiquetas(EMB.id,EMB.n)}
+function salvaEmb(){const E=EMB,c=corteDe(E.id);if(!E.n)return toast('Escolha quantos packs cabem num saco');embGrava();
   if(!etSt(c,'embalagem').ok)acao('push',{tab:'cortes',id:E.id,campo:'log',item:{id:uid(),e:'embalagem',t:'f',em:new Date().toISOString(),por:D.user.nome}},false);close_()}
 async function excluiCorte(id){const c=corteDe(id);if(!await pergunta(`Excluir o corte ${c.cod}? Isso não tem volta.`))return;acao('del',{tab:'cortes',id})}
 
@@ -818,7 +831,7 @@ async function pdfCliente(id,c){c=c||corteDe(id);loading(true,'Gerando PDF…');
   if(pode)$('#pdfS').onclick=async()=>{try{await navigator.share({files:[PDFF],title:PDFF.name})}catch(e){if(e.name!=='AbortError')toast('Não deu para compartilhar: '+e.message)}};
   $('#pdfB').onclick=()=>{const u=URL.createObjectURL(PDFF);const a=document.createElement('a');a.href=u;a.download=PDFF.name;a.target='_blank';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>{try{window.open(u,'_blank')}catch(e){}},400)}}
 let PDFF=null;
-async function etiquetas(id){const c=corteDe(id),k=calc(c),cl=cliDe(c.cli);loading(true,'Gerando etiquetas…');try{
+async function etiquetas(id,n){const c0=corteDe(id),c=n?Object.assign({},c0,{packs:{n,vol:0}}):c0,k=calc(c),cl=cliDe(c.cli);loading(true,'Gerando etiquetas…');try{
   // etiqueta térmica 10x15 cm (100x150 mm, em pé): 1 saco por página, só preto
   const J=await jspdf(),doc=new J({unit:'mm',format:[100,150],orientation:'portrait'}),W=100,m=6,N=k.sacos.length;
   k.sacos.forEach((s,i)=>{if(i)doc.addPage([100,150],'portrait');doc.setTextColor(0);doc.setDrawColor(0);doc.setLineWidth(.6);
@@ -1461,7 +1474,7 @@ function precisaHTML(ocs,pr){const a=ADM(),L=[];
   return `<div class="lg-prec"><b>Precisa de você</b>`+L.map(([c,t,d,on])=>`<button class="lg-prec-i" style="--c:${c}" onclick="${on}"><b>${esc(t)}</b><small>${esc(d)}</small></button>`).join('')+`</div>`}
 const LGNAV={caixa:'mais',links:'mais',config:'mais',registro:'mais',avisos:'mais'};
 function vMaisC(){return vTelas();const a=ADM();return lgMaisView([[a&&['💰','Caixa',"ir('caixa')"],a&&['🔗','Links dos clientes',"ir('links')"]],[['🔔','Avisos',"ir('avisos')"],['🤖','Vértice',"ir('assist')"],a&&['🕘','Registro (quem fez o quê)','lgAbreRegistro()']],[['⚙️','Configurações',"ir('config')"]]])}
-function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v59'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
+function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v60'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
 </script>
 </body>
 </html>
