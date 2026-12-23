@@ -344,8 +344,9 @@ function calc(c){
   const preco=+c.preco||0,valor=Math.round(total*preco*100)/100;
   const pago=c.pago!=null?+c.pago:(c.pags||[]).reduce((s,p)=>s+(+p.valor||0),0);
   // embalagem: cada encaixe = 1 pack (peças = folhas daquele enfesto); sacos com N packs do mesmo tamanho; retalho em sacos próprios
-  const PK=pk(c),ps=PK.n,sacos=[];
-  const ensaca=(qt,f,rt)=>{if(ps)T.forEach(t=>{let packs=+qt[t]||0;while(packs>0&&f>0){const k=Math.min(ps,packs);sacos.push({tam:t,packs:k,pecas:k*f,folhas:f,ret:rt});packs-=k}})};
+  // embala antes de contar os papagaios: sem folhas lançadas os sacos saem do risco, com folhas e peças em branco
+  const PK=pk(c),ps=PK.n,sacos=[],semF=!folhas&&!fret;
+  const ensaca=(qt,f,rt)=>{if(ps)T.forEach(t=>{let packs=+qt[t]||0;while(packs>0&&(f>0||semF)){const k=Math.min(ps,packs);sacos.push({tam:t,packs:k,pecas:k*f,folhas:f,ret:rt});packs-=k}})};
   ensaca(enc,folhas,false);if(retT)ensaca(ret,fret,true);
   sacos.forEach((s,i)=>{s.n=i+1});
   return{T,cores,porT,folhas,fret,rolos,total,retalho,encT,retT,preco,valor,pago,interno:ehSocio(c),saldo:ehSocio(c)?0:Math.round((valor-pago)*100)/100,sacos}}
@@ -594,7 +595,7 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
   const sq=seqHtml(c.cores);if(sq)h+=`<h3>Ordem do infesto</h3>${sq}<button class="btn sec" onclick="fichaInfesto('${id}')">🖨 Imprimir ordem do infesto (10x15)</button>`;
   // embalagem
   {const P=pk(c);if(P.n||etSt(c,'embalagem').ok){h+=`<h3>Embalagem</h3><div class="grid2"><div class="st"><span class="k">Packs por saco</span><b>${P.n||'—'}</b></div><div class="st"><span class="k">Volumes (sacos)</span><b>${P.vol||k.sacos.length||'—'}</b></div></div>`;
-   if(k.sacos.length&&k.folhas)h+=`<table style="margin-top:8px"><tr><th>Saco</th><th>Tamanho</th><th>Packs</th><th>Peças</th></tr>${k.sacos.map(s=>`<tr><td>${s.n}</td><td>${esc(s.tam)}${s.ret?' <span class="pill">retalho</span>':''}</td><td>${s.packs}</td><td>${n0(s.pecas)}</td></tr>`).join('')}</table>
+   if(k.sacos.length)h+=`<table style="margin-top:8px"><tr><th>Saco</th><th>Tamanho</th><th>Packs</th><th>Peças</th></tr>${k.sacos.map(s=>`<tr><td>${s.n}</td><td>${esc(s.tam)}${s.ret?' <span class="pill">retalho</span>':''}</td><td>${s.packs}</td><td>${s.folhas?n0(s.pecas):'—'}</td></tr>`).join('')}</table>
     <button class="btn sec" onclick="etiquetas('${id}')">Imprimir etiquetas dos sacos</button>`;
    h+=`<button class="btn sec" onclick="fEmb('${id}')">Corrigir embalagem</button>`}}
   // pagamento
@@ -616,11 +617,11 @@ function htmlEmb(){const c=corteDe(EMB.id),n=EMB.n||0,k=embCalc();
   <button class="btn ${n>5?'':'sec'}" style="width:auto;min-width:54px;font-size:16px;padding:10px 8px;margin:0" onclick="EMB.n=Math.max(6,n6());reopen(htmlEmb())">${n>5?n:'6+'}</button></div>`;
   if(n>5)h+=`<div class="row" style="gap:8px;margin-top:6px"><button class="btn sm sec" style="width:auto" onclick="EMB.n=Math.max(6,EMB.n-1);reopen(htmlEmb())">−</button><button class="btn sm sec" style="width:auto" onclick="EMB.n++;reopen(htmlEmb())">+</button></div>`;
   if(!n)return h+`<div class="hint" style="margin-top:10px">Toque no número e as etiquetas aparecem prontas para imprimir.</div>`;
-  if(!k.folhas)return h+`<div class="hint" style="margin-top:12px">Para montar as etiquetas falta lançar as folhas de cada cor.</div><button class="btn" onclick="fFolhas('${EMB.id}')">Lançar folhas</button>`;
+  if(!k.sacos.length)return h+`<div class="hint" style="margin-top:12px">Para montar as etiquetas falta preencher os encaixes do risco.</div><button class="btn" onclick="fCorte('${EMB.id}')">Preencher o risco</button>`;
   const S=k.sacos;
   h+=`<div class="st" style="margin-top:14px"><span class="k">${n} pack${n>1?'s':''} por saco</span><b>${S.length} saco${S.length>1?'s':''} · ${S.length} etiqueta${S.length>1?'s':''}</b></div>
   <button class="btn" style="margin-top:10px" onclick="embImprime()">🖨 Imprimir ${S.length} etiqueta${S.length>1?'s':''} (10x15)</button>
-  <table style="margin-top:8px"><tr><th>Saco</th><th>Tam.</th><th>Packs</th><th>Peças</th></tr>${S.map(s=>`<tr><td>${s.n}</td><td>${esc(s.tam)}${s.ret?' <span class="pill">retalho</span>':''}</td><td>${s.packs}</td><td>${n0(s.pecas)}</td></tr>`).join('')}</table>
+  ${k.folhas?'':'<div class="hint" style="margin-top:8px">As folhas e as peças saem em branco na etiqueta. Elas são lançadas na contagem dos papagaios, a última etapa.</div>'}<table style="margin-top:8px"><tr><th>Saco</th><th>Tam.</th><th>Packs</th><th>Peças</th></tr>${S.map(s=>`<tr><td>${s.n}</td><td>${esc(s.tam)}${s.ret?' <span class="pill">retalho</span>':''}</td><td>${s.packs}</td><td>${s.folhas?n0(s.pecas):'—'}</td></tr>`).join('')}</table>
   <button class="btn sec" onclick="salvaEmb()">Finalizar embalagem</button>`;
   return h}
 function n6(){return EMB.n>5?EMB.n:6}
@@ -860,10 +861,10 @@ async function etiquetas(id,n){const c0=corteDe(id),c=n?Object.assign({},c0,{pac
     doc.setFont('helvetica','bold');doc.setFontSize(s.tam.length>3?36:56);doc.text(s.tam,m,70);doc.setFontSize(56);doc.text(String(s.packs),W/2+3,70);
     doc.line(m,76,W-m,76);
     doc.setFont('helvetica','normal');doc.setFontSize(10);doc.text('FOLHAS POR PACK',m,83);doc.text('PEÇAS NO SACO',W/2+3,83);
-    doc.setFont('helvetica','bold');doc.setFontSize(30);doc.text(n0(s.folhas),m,97);doc.text(n0(s.pecas),W/2+3,97);
-    doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text(s.packs+' pack'+(s.packs>1?'s':'')+' × '+n0(s.folhas)+' folhas = '+n0(s.pecas)+' peças',m,105);
+    doc.setFont('helvetica','bold');doc.setFontSize(30);if(s.folhas){doc.text(n0(s.folhas),m,97);doc.text(n0(s.pecas),W/2+3,97)}else{doc.setLineWidth(.4);doc.line(m,98,W/2-5,98);doc.line(W/2+3,98,W-m,98);doc.setLineWidth(.6)}
+    doc.setFont('helvetica','normal');doc.setFontSize(11);if(s.folhas)doc.text(s.packs+' pack'+(s.packs>1?'s':'')+' × '+n0(s.folhas)+' folhas = '+n0(s.pecas)+' peças',m,105);
     doc.line(m,109,W-m,109);
-    const cs=k.cores.filter(x=>s.ret?x.fret:x.folhas).map(x=>x.cor+' '+n0((s.ret?x.fret:x.folhas)*s.packs));
+    const cs=s.folhas?k.cores.filter(x=>s.ret?x.fret:x.folhas).map(x=>x.cor+' '+n0((s.ret?x.fret:x.folhas)*s.packs)):k.cores.map(x=>x.cor);
     doc.setFontSize(11);doc.text(doc.splitTextToSize(cs.join(' · '),W-2*m).slice(0,2),m,116);
     if(s.ret){doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('RETALHO',W-m,128,{align:'right'})}
     doc.setFillColor(0);doc.rect(m,132,W-2*m,13,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text('SACO '+s.n+' DE '+N,W/2,141,{align:'center'})});
