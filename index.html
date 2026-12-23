@@ -541,6 +541,8 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
   <div class="grid3" style="margin-top:12px"><div class="st"><span class="k">Peças</span><b>${n0(k.total)}</b></div><div class="st"><span class="k">Folhas</span><b>${n0(k.folhas)}</b></div><div class="st"><span class="k">Rolos</span><b>${n0(k.rolos)}</b></div></div>`;
   if(adm&&k.interno)h+=`<div class="st" style="margin-top:8px"><span class="k">Este seria o valor do corte</span><b style="font-size:17px">${brl(k.valor)}</b><div class="mut" style="font-size:12px">Não cobra por peça: a despesa é dividida entre Manuel e Sandy</div></div>`;
   else if(adm)h+=`<div class="grid3" style="margin-top:8px"><div class="st"><span class="k">Valor</span><b style="font-size:17px">${brl(k.valor)}</b></div><div class="st"><span class="k">Pago</span><b style="font-size:17px">${brl(k.pago)}</b></div><div class="st"><span class="k">Saldo</span><b style="font-size:17px;color:${k.saldo>0.01?'var(--warn)':'var(--ok)'}">${brl(k.saldo)}</b></div></div>`;
+  // ordem do infesto logo no topo: quem vai enfestar já começa sabendo a ordem
+  if(!c.retirado&&!etSt(c,'infesto').ok&&(c.cores||[]).some(x=>+x.rolos>0))h+=`<button class="btn" style="margin-top:10px" onclick="fichaInfesto('${id}')">🖨 Imprimir ordem do infesto</button>`;
   // etapas
   h+=`<h3>Etapas</h3>`+ETAPAS.map(([e,n])=>{const st=etSt(c,e);let info='',b='';
     if(st.ok)info=st.f.pulo?'feito':(TIMED[e]&&st.i?hm(st.i.em)+' – '+hm(st.f.em)+' · '+dur(st.i.em,st.f.em)+' · '+esc(st.i.por):dhm(st.f.em)+' · '+esc(st.f.por||''));
@@ -574,7 +576,7 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
     <tr class="tot"><td>Total</td><td>${k.rolos}</td><td>${k.folhas}</td>${k.retT?`<td>${k.fret}</td>`:''}${k.T.map(t=>`<td>${n0(k.porT[t])}</td>`).join('')}<td>${n0(k.total)}</td></tr></table>
     ${k.retalho?`<div class="hint">Inclui ${n0(k.retalho)} peças do retalho (${k.fret} folhas × ${k.retT}).</div>`:''}`}
   if(k.folhas)h+=`<button class="btn sec" onclick="fFolhas('${id}')">Corrigir folhas</button>`;else h+=`<div class="hint">As folhas de cada cor são lançadas na contagem dos papagaios.</div>`;
-  const sq=seqHtml(c.cores);if(sq)h+=`<h3>Ordem do infesto</h3>${sq}`;if((c.cores||[]).some(x=>+x.rolos>0))h+=`<button class="btn sec" onclick="fichaInfesto('${id}')">Imprimir ordem do infesto (10x15)</button>`;
+  const sq=seqHtml(c.cores);if(sq)h+=`<h3>Ordem do infesto</h3>${sq}<button class="btn sec" onclick="fichaInfesto('${id}')">🖨 Imprimir ordem do infesto (10x15)</button>`;
   // embalagem
   {const P=pk(c);if(P.n||etSt(c,'embalagem').ok){h+=`<h3>Embalagem</h3><div class="grid2"><div class="st"><span class="k">Packs por saco</span><b>${P.n||'—'}</b></div><div class="st"><span class="k">Volumes (sacos)</span><b>${P.vol||k.sacos.length||'—'}</b></div></div>`;
    if(k.sacos.length&&k.folhas)h+=`<table style="margin-top:8px"><tr><th>Saco</th><th>Tamanho</th><th>Packs</th><th>Peças</th></tr>${k.sacos.map(s=>`<tr><td>${s.n}</td><td>${esc(s.tam)}${s.ret?' <span class="pill">retalho</span>':''}</td><td>${s.packs}</td><td>${n0(s.pecas)}</td></tr>`).join('')}</table>
@@ -1459,7 +1461,7 @@ function precisaHTML(ocs,pr){const a=ADM(),L=[];
   return `<div class="lg-prec"><b>Precisa de você</b>`+L.map(([c,t,d,on])=>`<button class="lg-prec-i" style="--c:${c}" onclick="${on}"><b>${esc(t)}</b><small>${esc(d)}</small></button>`).join('')+`</div>`}
 const LGNAV={caixa:'mais',links:'mais',config:'mais',registro:'mais',avisos:'mais'};
 function vMaisC(){return vTelas();const a=ADM();return lgMaisView([[a&&['💰','Caixa',"ir('caixa')"],a&&['🔗','Links dos clientes',"ir('links')"]],[['🔔','Avisos',"ir('avisos')"],['🤖','Vértice',"ir('assist')"],a&&['🕘','Registro (quem fez o quê)','lgAbreRegistro()']],[['⚙️','Configurações',"ir('config')"]]])}
-function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v58'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
+function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v59'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
 </script>
 </body>
 </html>
