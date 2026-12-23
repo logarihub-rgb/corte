@@ -154,6 +154,18 @@ input,select,textarea{font-size:17px!important;min-height:46px;border-radius:12p
 .lg-x{position:absolute;top:14px;right:14px;width:32px;height:32px;border-radius:50%;border:0;background:#ffffff17;color:var(--ink);font-size:17px;line-height:32px;padding:0;z-index:2}
 @media (prefers-reduced-transparency:reduce){header,nav{background:#15130f!important;-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-contrast:more){:root{--mut:#c4b9a3;--line:#4a443a}}
+.pt-upd{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mut);margin-bottom:12px}.pt-upd .pt-pulse{width:7px;height:7px;background:var(--ok);animation:ptq 1.8s infinite}
+.pt-agora{display:flex;align-items:center;gap:8px;margin:12px 0 4px;padding:9px 12px;border-radius:9px;font-weight:700;font-size:14px;background:#2a2620;border:1px solid var(--line)}
+.pt-agora.on,.pt-agora.nx{border-color:var(--acc);color:var(--acc)}.pt-agora.fim{border-color:var(--ok);color:var(--ok)}.pt-agora.esp{border-color:var(--bad);color:var(--bad)}
+.pt-pulse{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--acc);flex:none;animation:ptp 1.4s infinite}
+@keyframes ptp{0%{box-shadow:0 0 0 0 rgba(184,144,79,.7)}70%{box-shadow:0 0 0 8px rgba(184,144,79,0)}100%{box-shadow:0 0 0 0 rgba(184,144,79,0)}}@keyframes ptq{50%{opacity:.3}}
+.pt-tl{margin:12px 0 4px 4px}.pt-et{display:flex;gap:12px;position:relative;padding-bottom:12px}.pt-et:last-child{padding-bottom:0}
+.pt-et>i{width:12px;height:12px;border-radius:50%;border:2px solid var(--line);background:var(--card);flex:none;margin-top:3px;position:relative;z-index:1}
+.pt-et:not(:last-child)::before{content:'';position:absolute;left:5px;top:15px;bottom:0;width:2px;background:var(--line)}
+.pt-et.ok>i{background:var(--ok);border-color:var(--ok)}.pt-et.ok:not(:last-child)::before{background:var(--ok)}
+.pt-et.on>i{background:var(--acc);border-color:var(--acc);animation:ptp 1.4s infinite}.pt-et.nx>i{border-color:var(--acc)}
+.pt-et b{display:block;font-size:14px}.pt-et span{font-size:12px;color:var(--mut)}.pt-et.on span,.pt-et.nx span{color:var(--acc)}.pt-et:not(.ok):not(.on):not(.nx) b{color:var(--mut);font-weight:500}
+.pt-det{margin-top:10px}.pt-det summary{cursor:pointer;color:var(--acc);font-size:13px;font-weight:600}.pt-val{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -312,7 +324,7 @@ function visao(db,u){const d=JSON.parse(JSON.stringify(db));d.user=u;
   return d}
 function portalDe(db,cli){return{cliente:{nome:cli.nome},config:{empresa:db.config.empresa||''},
   cortes:db.cortes.filter(c=>c.cli===cli.id).map(c=>{const x=JSON.parse(JSON.stringify(c));
-    x.log=(x.log||[]).map(l=>({e:l.e,t:l.t}));x.ocorr=(x.ocorr||[]).filter(o=>o.aut).map(o=>({id:o.id,desc:o.desc,aut:o.aut,fotos:o.fotos}));
+    x.log=(x.log||[]).map(l=>({e:l.e,t:l.t,em:l.em}));x.ocorr=(x.ocorr||[]).filter(o=>o.aut).map(o=>({id:o.id,desc:o.desc,aut:o.aut,fotos:o.fotos}));
     x.pago=(x.pags||[]).reduce((s,p)=>s+(+p.valor||0),0);delete x.pags;return x})}}
 
 /* ============ CÁLCULO DO CORTE ============ */
@@ -1012,13 +1024,31 @@ async function portal(chave){PORTAL=chave;$('#login').style.display='none';$('#a
   $('header button').onclick=()=>portal(chave);{const hb=$('#hbusca');if(hb)hb.style.display='none'}
   try{loading(true);const r=await post('portal',{chave});PDATA=r.data;store('cor_p_'+chave,JSON.stringify(PDATA))}catch(e){try{PDATA=JSON.parse(getStore('cor_p_'+chave))}catch(_){}if(!PDATA){loading(false);$('#main').innerHTML='<div class="empty">'+esc(e.message)+'</div>';return}}finally{loading(false)}
   $('#htit').textContent='Sandel';$('#sub').textContent=PDATA.cliente.nome;
-  const L=ordena(PDATA.cortes);
-  $('#main').innerHTML=`<div class="mid" style="margin:4px 0 12px">Olá, ${esc(PDATA.cliente.nome)}</div>`+(L.length?L.map(c=>{const k=calc(c),s=status(c);
-    return`<div class="card"><div class="row sp"><b class="mid">${esc(c.cod)}</b><span class="pill ${s.k}">${esc(s.t)}</span></div>
-    <div class="mut">${esc(c.modelo||'')} · ${dbrY(c.data)}</div>
-    <div class="grid3" style="margin-top:8px"><div class="st"><span class="k">Peças</span><b>${n0(k.total)}</b></div><div class="st"><span class="k">Valor</span><b style="font-size:15px">${brl(k.valor)}</b></div><div class="st"><span class="k">A pagar</span><b style="font-size:15px">${k.interno?'—':brl(Math.max(0,k.saldo))}</b></div></div>
-    ${k.total?`<table style="margin-top:10px"><tr><th>Cor</th>${k.T.map(t=>`<th>${esc(t)}</th>`).join('')}<th>Total</th></tr>${k.cores.map(x=>`<tr><td>${dot(x.cor)} ${esc(x.cor)}</td>${k.T.map(t=>`<td>${n0(x.p[t])}</td>`).join('')}<td><b>${n0(x.tot)}</b></td></tr>`).join('')}<tr class="tot"><td>Total</td>${k.T.map(t=>`<td>${n0(k.porT[t])}</td>`).join('')}<td>${n0(k.total)}</td></tr></table>`:''}
-    <button class="btn sec" onclick="pdfCliente('',PDATA.cortes.find(x=>x.id==='${c.id}'))">Baixar PDF</button></div>`}).join(''):'<div class="empty">Nenhum corte ainda</div>')}
+  vPortal();clearInterval(window._ptT);window._ptT=setInterval(()=>{if(document.hidden)return;post('portal',{chave:PORTAL}).then(r=>{PDATA=r.data;store('cor_p_'+PORTAL,JSON.stringify(PDATA));vPortal()}).catch(()=>vPortal())},60000)}
+/* tela do cliente: linha do tempo de cada corte, com horário de cada etapa e o próximo passo */
+const PTN={descanso:'Descanso do tecido',infesto:'Enfesto',corte:'Corte',embalagem:'Embalagem',contagem:'Contagem de papagaio'};
+function ptHora(iso){if(!iso)return'';const d=new Date(iso),h=hm(iso);return dstr(d)===hoje()?'hoje '+h:dbr(dstr(d))+' '+h}
+function ptLinha(c){let jaProx=false;
+  return ETAPAS.map(([e])=>{const st=etSt(c,e),n=PTN[e]||ETN[e];let cls='',info='';
+    if(st.ok){cls='ok';info=st.i&&st.i.em&&st.f&&st.f.em&&TIMED[e]?`${ptHora(st.i.em)} → ${ptHora(st.f.em)} · ${dur(st.i.em,st.f.em)}`:(st.f&&st.f.em?'concluído '+ptHora(st.f.em):'concluído')}
+    else if(st.on){cls='on';info='começou '+ptHora(st.i&&st.i.em)+(st.i&&st.i.em?' · há '+(dur(st.i.em,new Date().toISOString())||'1 min'):'')}
+    else if(!jaProx){cls='nx';info='próximo passo';jaProx=true}
+    else info='a seguir';
+    return`<div class="pt-et ${cls}"><i></i><div><b>${esc(n)}</b><span>${info}</span></div></div>`}).join('')}
+function ptAgora(c){if(c.retirado)return{t:'Retirado em '+dbrY(c.retirado),k:'fim'};if(pendOc(c).length)return{t:'Aguardando sua autorização',k:'esp'};
+  const p=proxima(c);if(!p)return{t:'Pronto para retirar',k:'fim'};const st=etSt(c,p.e),n=PTN[p.e]||ETN[p.e];
+  return st.on?{t:n+' em andamento',k:'on'}:{t:'Próximo passo: '+n,k:'nx'}}
+function vPortal(){const L=ordena(PDATA.cortes),ab=L.filter(c=>!c.retirado),fe=L.filter(c=>c.retirado);
+  const card=c=>{const k=calc(c),a=ptAgora(c);
+    return`<div class="card pt-card"><div class="row sp"><div><b class="mid">${esc(c.cod)}</b><div class="mut" style="font-size:13px">${esc(c.modelo||'')} · entrou ${dbr(c.data)}</div></div><div style="text-align:right"><b style="font-size:17px">${k.total?n0(k.total):'—'}</b><div class="mut" style="font-size:11px">peças</div></div></div>
+    <div class="pt-agora ${a.k}">${a.k==='on'?'<i class="pt-pulse"></i>':''}${esc(a.t)}</div>
+    ${c.retirado?'':`<div class="pt-tl">${ptLinha(c)}</div>`}
+    ${k.total?`<details class="pt-det"><summary>Peças por cor e tamanho</summary><table style="margin-top:8px"><tr><th>Cor</th>${k.T.map(t=>`<th>${esc(t)}</th>`).join('')}<th>Total</th></tr>${k.cores.map(x=>`<tr><td>${dot(x.cor)} ${esc(x.cor)}</td>${k.T.map(t=>`<td>${n0(x.p[t])}</td>`).join('')}<td><b>${n0(x.tot)}</b></td></tr>`).join('')}<tr class="tot"><td>Total</td>${k.T.map(t=>`<td>${n0(k.porT[t])}</td>`).join('')}<td>${n0(k.total)}</td></tr></table></details>`:''}
+    ${k.valor&&!k.interno?`<div class="row sp pt-val"><span class="mut">Valor ${brl(k.valor)}</span><b>${k.saldo>0?'A pagar '+brl(k.saldo):'Pago'}</b></div>`:''}
+    <button class="btn sec" style="margin-top:10px" onclick="pdfCliente('',PDATA.cortes.find(x=>x.id==='${c.id}'))">Baixar PDF</button></div>`};
+  $('#main').innerHTML=`<div class="mid" style="margin:4px 0 2px">Olá, ${esc(PDATA.cliente.nome)}</div><div class="pt-upd"><i class="pt-pulse"></i>Atualizado às ${hm(new Date().toISOString())} · a tela se atualiza sozinha</div>`+
+    (ab.length?ab.map(card).join(''):'<div class="empty">Nenhum corte em andamento</div>')+
+    (fe.length?`<div class="k" style="margin:16px 0 6px">Já retirados</div>`+fe.map(card).join(''):'')}
 
 /* ============ FILA DE CORTE ============ */
 function emAnd(c){return !c.retirado&&!etSt(c,'corte').ok&&(etSt(c,'descanso').on||etSt(c,'descanso').ok||etSt(c,'infesto').on)}
