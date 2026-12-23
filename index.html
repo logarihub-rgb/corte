@@ -319,6 +319,8 @@ function portalDe(db,cli){return{cliente:{nome:cli.nome},config:{empresa:db.conf
 function tamsDe(c){return Object.keys(Object.assign({},c.enc||{},c.ret||{})).filter(t=>(+(c.enc||{})[t]||0)+(+(c.ret||{})[t]||0)>0)}
 function pk(c){const p=c.packs;return p&&typeof p==='object'?{n:+p.n||0,vol:+p.vol||0}:{n:+p||0,vol:0}}
 function volSug(c,n){const e=c.enc||{},r=c.ret||{};let v=0;Object.keys(Object.assign({},e,r)).forEach(t=>{v+=Math.ceil((+e[t]||0)/n)+Math.ceil((+r[t]||0)/n)});return v}
+/* cortes da LOGARI (Manuel) e da Sandy: os dois dividem a despesa, então ninguém paga por peça; o valor é só referência */
+function ehSocio(c){const n=PORTAL&&PDATA?PDATA.cliente.nome:((D&&D.clientes||[]).find(x=>x.id===c.cli)||{}).nome;return /^(logari|sandy)$/.test(nrm2(n))}
 function calc(c){
   const T=tamsDe(c),enc=c.enc||{},ret=c.ret||{};
   const encT=T.reduce((s,t)=>s+(+enc[t]||0),0),retT=T.reduce((s,t)=>s+(+ret[t]||0),0);
@@ -334,7 +336,7 @@ function calc(c){
   const ensaca=(qt,f,rt)=>{if(ps)T.forEach(t=>{let packs=+qt[t]||0;while(packs>0&&f>0){const k=Math.min(ps,packs);sacos.push({tam:t,packs:k,pecas:k*f,folhas:f,ret:rt});packs-=k}})};
   ensaca(enc,folhas,false);if(retT)ensaca(ret,fret,true);
   sacos.forEach((s,i)=>{s.n=i+1});
-  return{T,cores,porT,folhas,fret,rolos,total,retalho,encT,retT,preco,valor,pago,saldo:Math.round((valor-pago)*100)/100,sacos}}
+  return{T,cores,porT,folhas,fret,rolos,total,retalho,encT,retT,preco,valor,pago,interno:ehSocio(c),saldo:ehSocio(c)?0:Math.round((valor-pago)*100)/100,sacos}}
 // ordem do infesto: nunca repete a mesma cor seguida; se não der, entra 1 folha de outra cor para separar
 function seqInfesto(cs){const a=(cs||[]).filter(x=>+x.rolos>0).map(x=>({cor:x.cor,n:+x.rolos,tot:+x.rolos}));
   if(a.length<2)return[];const out=[];let last=null;
@@ -536,7 +538,8 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
   let h=`<div class="row sp"><h2>${esc(c.cod)} · ${esc(cl.nome)}</h2><span class="pill ${s.k}">${esc(s.t)}</span></div>
   <div class="mut">${esc(c.modelo||'')}${c.ref?' · risco '+esc(c.ref):''} · ${dbrY(c.data)}${c.retirado?' · retirado '+dbr(c.retirado):''}</div>${c.compra?`<div class="mut" style="margin-top:2px">Tecido da compra <b style="color:var(--ink)">${esc(c.compra)}</b>${naoPago(c)?' · <span style="color:var(--warn)">corte não autorizado, falta pagar</span>':''}</div>`:''}
   <div class="grid3" style="margin-top:12px"><div class="st"><span class="k">Peças</span><b>${n0(k.total)}</b></div><div class="st"><span class="k">Folhas</span><b>${n0(k.folhas)}</b></div><div class="st"><span class="k">Rolos</span><b>${n0(k.rolos)}</b></div></div>`;
-  if(adm)h+=`<div class="grid3" style="margin-top:8px"><div class="st"><span class="k">Valor</span><b style="font-size:17px">${brl(k.valor)}</b></div><div class="st"><span class="k">Pago</span><b style="font-size:17px">${brl(k.pago)}</b></div><div class="st"><span class="k">Saldo</span><b style="font-size:17px;color:${k.saldo>0.01?'var(--warn)':'var(--ok)'}">${brl(k.saldo)}</b></div></div>`;
+  if(adm&&k.interno)h+=`<div class="st" style="margin-top:8px"><span class="k">Este seria o valor do corte</span><b style="font-size:17px">${brl(k.valor)}</b><div class="mut" style="font-size:12px">Não cobra por peça: a despesa é dividida entre Manuel e Sandy</div></div>`;
+  else if(adm)h+=`<div class="grid3" style="margin-top:8px"><div class="st"><span class="k">Valor</span><b style="font-size:17px">${brl(k.valor)}</b></div><div class="st"><span class="k">Pago</span><b style="font-size:17px">${brl(k.pago)}</b></div><div class="st"><span class="k">Saldo</span><b style="font-size:17px;color:${k.saldo>0.01?'var(--warn)':'var(--ok)'}">${brl(k.saldo)}</b></div></div>`;
   // etapas
   h+=`<h3>Etapas</h3>`+ETAPAS.map(([e,n])=>{const st=etSt(c,e);let info='',b='';
     if(st.ok)info=st.f.pulo?'feito':(TIMED[e]&&st.i?hm(st.i.em)+' – '+hm(st.f.em)+' · '+dur(st.i.em,st.f.em)+' · '+esc(st.i.por):dhm(st.f.em)+' · '+esc(st.f.por||''));
@@ -576,7 +579,7 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
     <button class="btn sec" onclick="etiquetas('${id}')">Imprimir etiquetas dos sacos</button>`;
    h+=`<button class="btn sec" onclick="fEmb('${id}')">Corrigir embalagem</button>`}}
   // pagamento
-  if(adm){h+=`<h3>Pagamento</h3><div class="mut" style="font-size:13px">${n0(k.total)} peças × ${brl(k.preco)} = <b class="acc">${brl(k.valor)}</b></div>`
+  if(adm&&!k.interno){h+=`<h3>Pagamento</h3><div class="mut" style="font-size:13px">${n0(k.total)} peças × ${brl(k.preco)} = <b class="acc">${brl(k.valor)}</b></div>`
     +((c.pags||[]).length?`<table style="margin-top:6px">${c.pags.map(p=>`<tr><td>${dbr(p.data)} · ${esc(p.forma||'')}</td><td>${brl(p.valor)} <button class="x" onclick="rmPag('${id}','${p.id}')">×</button></td></tr>`).join('')}</table>`:'')
     +(k.saldo>0.01?`<button class="btn" onclick="fPag('${id}')">Registrar pagamento</button><button class="btn wa" onclick="cobrar('${id}')">Cobrar no WhatsApp</button>`:'')}
   h+=`<h3>Cliente</h3><button class="btn" onclick="pdfCliente('${id}')">PDF do corte para o cliente</button>`;
@@ -790,14 +793,14 @@ async function pdfCliente(id,c){c=c||corteDe(id);loading(true,'Gerando PDF…');
   const bx=[];
   if(P.n||etSt(c,'embalagem').ok)bx.push(['Embalagem',String(P.vol||k.sacos.length||'—')+' volumes',(P.n?P.n+' pack'+(P.n>1?'s':'')+' por volume':''),K]);
   bx.push(['Total de peças',n0(k.total),'',K]);
-  if(k.valor>0)bx.push(['Valor do corte',brl(k.pago?k.saldo:k.valor),k.pago?'saldo · total '+brl(k.valor)+' · pago '+brl(k.pago):n0(k.total)+' × '+brl(k.preco),GD]);
+  if(k.valor>0)bx.push([k.interno?'Valor de referência':'Valor do corte',brl(k.pago?k.saldo:k.valor),k.pago?'saldo · total '+brl(k.valor)+' · pago '+brl(k.pago):n0(k.total)+' × '+brl(k.preco),GD]);
   y+=1;const gw=4,bw=(W-2*M-gw*(bx.length-1))/bx.length;
   bx.forEach((b,i)=>{const x=M+i*(bw+gw);doc.setFillColor(...OW);doc.rect(x,y,bw,19,'F');doc.setFillColor(...(i===bx.length-1&&k.valor>0?G:K));doc.rect(x,y,bw,.8,'F');lbl(b[0],x+3.5,y+6);doc.setFont('helvetica','bold');doc.setFontSize(bx.length>2?13.5:15);doc.setTextColor(...b[3]);doc.text(b[1],x+3.5,y+12.8);if(b[2]){doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...K2);doc.text(doc.splitTextToSize(b[2],bw-7)[0],x+3.5,y+16.8)}});
   y+=26;
   // ocorrências autorizadas
   const oa=(c.ocorr||[]).filter(o=>o.aut);if(oa.length){secao('Ocorrências autorizadas pelo cliente');doc.autoTable(Object.assign({},BS,{startY:y,body:oa.map(o=>[o.desc||'—',dbrY(o.aut)]),columnStyles:{1:{halign:'right',cellWidth:30}}}));y=doc.lastAutoTable.finalY+7}
   // pagamento
-  if(cfg.pix){if(y>266){doc.addPage();y=16}secao('Pagamento');const hb=cfg.pixnome?17:12;
+  if(cfg.pix&&!k.interno){if(y>266){doc.addPage();y=16}secao('Pagamento');const hb=cfg.pixnome?17:12;
     doc.setFillColor(...OW);doc.rect(M,y,W-2*M,hb,'F');doc.setFillColor(...G);doc.rect(M,y,1.2,hb,'F');lbl('Chave PIX',M+5,y+5);
     doc.setTextColor(...K);doc.setFont('helvetica','bold');doc.setFontSize(12);doc.text(String(cfg.pix),M+5,y+10.3);if(cfg.pixnome){doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.setTextColor(...K2);doc.text('Favorecido: '+cfg.pixnome,M+5,y+14.6)}y+=hb+6}
   const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(150);doc.setFont('helvetica','normal');doc.text('Sandel · '+c.cod+' · página '+i+'/'+n,W/2,290,{align:'center'})}
@@ -899,7 +902,7 @@ function faixa(){const d=new Date(CX.ref+'T12:00');if(CX.m==='dia')return[CX.ref
 function anda(n){const d=new Date(CX.ref+'T12:00');if(CX.m==='dia')d.setDate(d.getDate()+n);else if(CX.m==='semana')d.setDate(d.getDate()+7*n);else d.setMonth(d.getMonth()+n,1);CX.ref=dstr(d);render()}
 function vCaixa(){const[a,b]=faixa(),inR=d=>d&&d>=a&&d<=b,cfg=D.config;
   const pags=[];D.cortes.forEach(c=>(c.pags||[]).forEach(p=>{if(inR(p.data))pags.push(Object.assign({cod:c.cod,cli:cliDe(c.cli).nome,cid:c.id},p))}));
-  const des=(D.despesas||[]).filter(x=>inR(x.data)),fat=D.cortes.filter(c=>inR(c.data)),kf=fat.map(calc);
+  const des=(D.despesas||[]).filter(x=>inR(x.data)),fat=D.cortes.filter(c=>inR(c.data)),kf=fat.map(calc),vi=kf.filter(k=>k.interno).reduce((s,k)=>s+k.valor,0);
   const rec=pags.reduce((s,p)=>s+(+p.valor||0),0),dsp=des.reduce((s,x)=>s+(+x.valor||0),0),res=rec-dsp;
   const titulo=CX.m==='dia'?dbrY(a):CX.m==='semana'?dbr(a)+' a '+dbr(b):['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'][+a.slice(5,7)-1]+' '+a.slice(0,4);
   const dias={};pags.forEach(p=>{(dias[p.data]=dias[p.data]||{r:0,d:0}).r+=+p.valor||0});des.forEach(x=>{(dias[x.data]=dias[x.data]||{r:0,d:0}).d+=+x.valor||0});
@@ -910,7 +913,7 @@ function vCaixa(){const[a,b]=faixa(),inR=d=>d&&d>=a&&d<=b,cfg=D.config;
   <div class="card"><div class="k">Resultado (recebido − despesas)</div><div class="big" style="color:${res<0?'var(--bad)':'var(--acc)'}">${brl(res)}</div>
    <div class="grid2" style="margin-top:10px"><div><div class="k">Manuel</div><b class="mid">${brl(res/2)}</b></div><div><div class="k">${esc(cfg.socio||'Sócio')}</div><b class="mid">${brl(res/2)}</b></div></div></div>
   <div class="grid3"><div class="st"><span class="k">Recebido</span><b style="font-size:16px">${brl(rec)}</b></div><div class="st"><span class="k">Despesas</span><b style="font-size:16px">${brl(dsp)}</b></div><div class="st"><span class="k">Cortado</span><b style="font-size:16px">${n0(kf.reduce((s,k)=>s+k.total,0))} pç</b></div></div>
-  <div class="hint" style="margin:6px 0 10px">Faturado no período (cortes feitos): ${brl(kf.reduce((s,k)=>s+k.valor,0))}</div>
+  <div class="hint" style="margin:6px 0 10px">Faturado no período (cortes feitos): ${brl(kf.filter(k=>!k.interno).reduce((s,k)=>s+k.valor,0))}${vi?`<br>Cortes da LOGARI e da Sandy: seriam ${brl(vi)} (só referência, não entra no a receber)`:''}</div>
   ${CX.m!=='dia'&&Object.keys(dias).length?(()=>{const ds=[];for(let d=a;d<=b&&ds.length<62;d=dstr(new Date(new Date(d+'T12:00').getTime()+864e5)))ds.push(d);return`<div class="card"><div class="row sp"><span class="k">Recebido por dia</span><span class="mut" style="font-size:11.5px">toque numa barra</span></div>${lgBarras(ds.map(d=>Math.round((dias[d]||{r:0}).r)),{lab:i=>CX.m==='semana'?DSF[new Date(ds[i]+'T12:00').getDay()]:dbr(ds[i]).slice(0,5),tit:i=>dbr(ds[i])+(dias[ds[i]]&&dias[ds[i]].d?' · despesas '+brl(dias[ds[i]].d):''),fmt:v=>brl(v),fmtCurto:v=>v>=1000?(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+'k':n0(v),fd:i=>!util(new Date(ds[i]+'T12:00'))})}<details class="lgdet"><summary>Ver dia a dia ›</summary><table><tr><th>Dia</th><th>Recebido</th><th>Despesas</th><th>Resultado</th></tr>${Object.keys(dias).sort().map(d=>`<tr onclick="CX.m='dia';CX.ref='${d}';render()"><td>${dbr(d)}</td><td>${brl(dias[d].r)}</td><td>${brl(dias[d].d)}</td><td><b>${brl(dias[d].r-dias[d].d)}</b></td></tr>`).join('')}</table></details></div>`})():''}
   <button class="btn sec" onclick="diaria()">Lançar diária da equipe de hoje (${brl(cfg.diaria||400)})</button>
   <div class="k" id="cx-pag" style="margin:16px 0 6px">Recebimentos</div>${pags.length?pags.sort((p,q)=>q.data.localeCompare(p.data)).map(p=>`<div class="lin" onclick="detCorte('${p.cid}')"><span>${dbr(p.data)} · ${esc(p.cod)} · ${esc(p.cli)} <span class="mut">${esc(p.forma||'')}</span></span><b>${brl(p.valor)}</b></div>`).join(''):'<div class="mut">Nenhum</div>'}
@@ -943,7 +946,7 @@ async function portal(chave){PORTAL=chave;$('#login').style.display='none';$('#a
   $('#main').innerHTML=`<div class="mid" style="margin:4px 0 12px">Olá, ${esc(PDATA.cliente.nome)}</div>`+(L.length?L.map(c=>{const k=calc(c),s=status(c);
     return`<div class="card"><div class="row sp"><b class="mid">${esc(c.cod)}</b><span class="pill ${s.k}">${esc(s.t)}</span></div>
     <div class="mut">${esc(c.modelo||'')} · ${dbrY(c.data)}</div>
-    <div class="grid3" style="margin-top:8px"><div class="st"><span class="k">Peças</span><b>${n0(k.total)}</b></div><div class="st"><span class="k">Valor</span><b style="font-size:15px">${brl(k.valor)}</b></div><div class="st"><span class="k">A pagar</span><b style="font-size:15px">${brl(Math.max(0,k.saldo))}</b></div></div>
+    <div class="grid3" style="margin-top:8px"><div class="st"><span class="k">Peças</span><b>${n0(k.total)}</b></div><div class="st"><span class="k">Valor</span><b style="font-size:15px">${brl(k.valor)}</b></div><div class="st"><span class="k">A pagar</span><b style="font-size:15px">${k.interno?'—':brl(Math.max(0,k.saldo))}</b></div></div>
     ${k.total?`<table style="margin-top:10px"><tr><th>Cor</th>${k.T.map(t=>`<th>${esc(t)}</th>`).join('')}<th>Total</th></tr>${k.cores.map(x=>`<tr><td>${dot(x.cor)} ${esc(x.cor)}</td>${k.T.map(t=>`<td>${n0(x.p[t])}</td>`).join('')}<td><b>${n0(x.tot)}</b></td></tr>`).join('')}<tr class="tot"><td>Total</td>${k.T.map(t=>`<td>${n0(k.porT[t])}</td>`).join('')}<td>${n0(k.total)}</td></tr></table>`:''}
     <button class="btn sec" onclick="pdfCliente('',PDATA.cortes.find(x=>x.id==='${c.id}'))">Baixar PDF</button></div>`}).join(''):'<div class="empty">Nenhum corte ainda</div>')}
 
@@ -1096,7 +1099,7 @@ function responde(t){
   if(/^(oi|ola|opa|bom dia|boa tarde|boa noite)\b/.test(q)&&q.length<18)return 'Olá! O que você quer saber? Use os botões aí embaixo ou escreva do seu jeito.';
   if(co){const k=calc(co);let h=`<h4>Corte ${esc(co.cod)}</h4>`+lnA('Cliente',nm(co))+lnA('Modelo',esc(co.modelo||'—'))+lnA('Data',dbr(co.data))+lnA('Peças',n0(k.total))+lnA('Situação',`<b>${esc(status(co).t)}</b>`);
     if(pendOc(co).length)h+=lnA('Ocorrências',pendOc(co).length+' esperando o cliente');
-    if(adm&&k.valor>0)h+=lnA('Valor',brl(k.valor))+lnA('Falta receber',`<b>${brl(Math.max(0,k.saldo))}</b>`);return h}
+    if(adm&&k.valor>0)h+=k.interno?lnA('Este seria o valor',brl(k.valor))+lnA('A receber','não cobra (despesa dividida)'):lnA('Valor',brl(k.valor))+lnA('Falta receber',`<b>${brl(Math.max(0,k.saldo))}</b>`);return h}
   if(adm&&/deve|receber|devendo|cobrar|saldo/.test(q)){
     const por={};C.forEach(c=>{if(cl&&c.cli!==cl.id)return;const k=calc(c);if(k.valor>0&&k.saldo>0.01){const n=cliDe(c.cli).nome;por[n]=(por[n]||0)+k.saldo}});
     const L=Object.entries(por).sort((a,b)=>b[1]-a[1]),tot=L.reduce((s,x)=>s+x[1],0);
@@ -1398,7 +1401,7 @@ function precisaHTML(ocs,pr){const a=ADM(),L=[];
   return `<div class="lg-prec"><b>Precisa de você</b>`+L.map(([c,t,d,on])=>`<button class="lg-prec-i" style="--c:${c}" onclick="${on}"><b>${esc(t)}</b><small>${esc(d)}</small></button>`).join('')+`</div>`}
 const LGNAV={caixa:'mais',links:'mais',config:'mais',registro:'mais',avisos:'mais'};
 function vMaisC(){return vTelas();const a=ADM();return lgMaisView([[a&&['💰','Caixa',"ir('caixa')"],a&&['🔗','Links dos clientes',"ir('links')"]],[['🔔','Avisos',"ir('avisos')"],['🤖','Vértice',"ir('assist')"],a&&['🕘','Registro (quem fez o quê)','lgAbreRegistro()']],[['⚙️','Configurações',"ir('config')"]]])}
-function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v50'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
+function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v53'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
 </script>
 </body>
 </html>
