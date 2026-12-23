@@ -570,6 +570,8 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
   else if(adm)h+=`<div class="grid3" style="margin-top:8px"><div class="st"><span class="k">Valor</span><b style="font-size:17px">${brl(k.valor)}</b></div><div class="st"><span class="k">Pago</span><b style="font-size:17px">${brl(k.pago)}</b></div><div class="st"><span class="k">Saldo</span><b style="font-size:17px;color:${k.saldo>0.01?'var(--warn)':'var(--ok)'}">${brl(k.saldo)}</b></div></div>`;
   // ordem do infesto logo no topo: quem vai enfestar já começa sabendo a ordem
   if(!c.retirado&&!etSt(c,'infesto').ok&&(c.cores||[]).some(x=>+x.rolos>0))h+=`<button class="btn" style="margin-top:10px" onclick="fichaInfesto('${id}')">🖨 Imprimir ordem do infesto</button>`;
+  // corte sem risco de retalho: etiqueta para as pontas guardadas, liberada depois do enfesto
+  if(!c.retirado&&!k.retT&&etSt(c,'infesto').ok)h+=`<button class="btn sec" style="margin-top:10px" onclick="etqRetalho('${id}')">🖨 Etiqueta de retalho (pontas)</button>`;
   // etapas
   h+=`<h3>Etapas</h3>`+ETAPAS.map(([e,n])=>{const st=etSt(c,e);let info='',b='';
     if(st.ok)info=st.f.pulo?'feito':(TIMED[e]&&st.i?hm(st.i.em)+' – '+hm(st.f.em)+' · '+dur(st.i.em,st.f.em)+' · '+esc(st.i.por):dhm(st.f.em)+' · '+esc(st.f.por||''));
@@ -887,7 +889,11 @@ async function etiquetas(id,n){const c0=corteDe(id),c=n?Object.assign({},c0,{pac
     if(s.ret){doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('RETALHO',W-m,128,{align:'right'})}
     doc.setFillColor(0);doc.rect(m,132,W-2*m,13,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text('SACO '+s.n+' DE '+N,W/2,141,{align:'center'})});
   // corte sem retalho: sai também a etiqueta de retalho, para guardar as pontas e cortar depois
-  if(!k.retT){if(N)doc.addPage([100,150],'portrait');doc.setTextColor(0);doc.setDrawColor(0);doc.setLineWidth(.6);
+  if(!k.retT){if(N)doc.addPage([100,150],'portrait');desenhaRetalho(doc,c,k,cl)}
+  const blob=doc.output('blob');loading(false);entregaPDF(new File([blob],`Etiquetas ${c.cod}.pdf`,{type:'application/pdf'}),'Etiquetas prontas')
+  }catch(e){loading(false);toast(e.message)}}
+
+function desenhaRetalho(doc,c,k,cl){const W=100,m=6;doc.setTextColor(0);doc.setDrawColor(0);doc.setLineWidth(.6);
     doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('SANDEL',m,10);doc.setFont('helvetica','normal');doc.text(dbrY(c.data),W-m,10,{align:'right'});
     doc.setFillColor(0);doc.rect(m,14,W-2*m,16,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(24);doc.text('RETALHO',W/2,25.5,{align:'center'});doc.setTextColor(0);
     doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('PONTAS GUARDADAS PARA CORTAR DEPOIS',W/2,37,{align:'center'});
@@ -898,9 +904,9 @@ async function etiquetas(id,n){const c0=corteDe(id),c=n?Object.assign({},c0,{pac
     doc.line(m,99,W-m,99);doc.setFont('helvetica','normal');doc.setFontSize(10);
     doc.text('QUANTIDADE / METRAGEM',m,106);doc.setLineWidth(.4);doc.line(m,116,W-m,116);
     doc.text('OBSERVAÇÃO',m,124);doc.line(m,134,W-m,134);doc.line(m,143,W-m,143)}
-  const blob=doc.output('blob');loading(false);entregaPDF(new File([blob],`Etiquetas ${c.cod}.pdf`,{type:'application/pdf'}),'Etiquetas prontas')
-  }catch(e){loading(false);toast(e.message)}}
-
+async function etqRetalho(id){const c=corteDe(id),k=calc(c),cl=cliDe(c.cli)||{};loading(true,'Gerando etiqueta…');try{
+  const J=await libPDF(),doc=new J({unit:'mm',format:[100,150],orientation:'portrait'});desenhaRetalho(doc,c,k,cl);
+  const blob=doc.output('blob');loading(false);entregaPDF(new File([blob],`Retalho ${c.cod}.pdf`,{type:'application/pdf'}),'Etiqueta de retalho pronta')}catch(e){loading(false);toast(e.message)}}
 async function fichaInfesto(id,obj){const c=obj||corteDe(id),cl=cliDe(c.cli)||{};let q=seqInfesto(c.cores);
   if(!q.length){const u=(c.cores||[]).filter(x=>+x.rolos>0)[0];if(u){q=Array.from({length:+u.rolos},()=>({cor:u.cor}));if(ehClara(u.cor))q.aviso='Só tem cor clara neste corte: não dá para começar e terminar com cor escura.'}}
   if(!q.length)return toast('Esse corte ainda não tem rolos por cor');loading(true,'Gerando ordem do infesto…');try{
