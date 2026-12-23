@@ -472,7 +472,7 @@ function render(){if(!D)return;
   const aba=ABAS.includes(TAB)?TAB:ABAS.includes(DE[TAB])?DE[TAB]:(LGNAV[TAB]||TAB);$('#nav').innerHTML=tabs.map(([k,n])=>`<button class="${aba===k?'on':''}" onclick="ir('${k}')">${IC[k]}${n}</button>`).join('');
   const V={avisos:vAvisos,assist:vAssist,fila:vFilaCorte,hoje:vHoje,cortes:vCortes,clientes:vClientes,caixa:vCaixa,links:vLinks,mais:vMaisC,config:vConfigC,registro:vRegistro}[TAB]||vHoje;
   $('#main').innerHTML=(DEMO?'<div class="demo">Modo demonstração — os dados ficam só neste aparelho. PINs: 1234 (Manuel), 5678 (sócio), 1111 (equipe).</div>':'')+vFila()+crumb()+V();
-  const fab={fila:['+ Corte','fCorte()'],hoje:['+ Corte','fCorte()'],cortes:['+ Corte','fCorte()'],clientes:['+ Cliente','fCliente()'],caixa:['+ Despesa','fDespesa()']}[TAB];
+  const fab={fila:['+ Corte','fCorte()'],hoje:['+ Corte','fCorte()'],cortes:['+ Corte','fCorte()'],clientes:['+ Cliente','fCliente()'],caixa:['+ Despesa','fEquipe()']}[TAB];
   const tf=!!(ADM()&&fab);$('#fabw').innerHTML=tf?`<button class="lg-fab" type="button" aria-label="${fab[0]}" onclick="${fab[1]}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><small>${fab[0].replace('+ ','')}</small></button>`:'';document.body.classList.toggle('lg-tem-fab',tf)}
 let SHEETFN=null;
 function open_(html,fn){close_(true);const s=document.createElement('div');s.className='sheet';s.innerHTML=`<div>${html}</div>`;s.onclick=e=>{if(e.target===s)close_()};document.body.appendChild(s);SHEETFN=fn||null;history.pushState({t:TAB,s:1},'');carregaFotos()}
@@ -915,13 +915,12 @@ function vCaixa(){const[a,b]=faixa(),inR=d=>d&&d>=a&&d<=b,cfg=D.config;
   <div class="grid3"><div class="st"><span class="k">Recebido</span><b style="font-size:16px">${brl(rec)}</b></div><div class="st"><span class="k">Despesas</span><b style="font-size:16px">${brl(dsp)}</b></div><div class="st"><span class="k">Cortado</span><b style="font-size:16px">${n0(kf.reduce((s,k)=>s+k.total,0))} pç</b></div></div>
   <div class="hint" style="margin:6px 0 10px">Faturado no período (cortes feitos): ${brl(kf.filter(k=>!k.interno).reduce((s,k)=>s+k.valor,0))}${vi?`<br>Cortes da LOGARI e da Sandy: seriam ${brl(vi)} (só referência, não entra no a receber)`:''}</div>
   ${CX.m!=='dia'&&Object.keys(dias).length?(()=>{const ds=[];for(let d=a;d<=b&&ds.length<62;d=dstr(new Date(new Date(d+'T12:00').getTime()+864e5)))ds.push(d);return`<div class="card"><div class="row sp"><span class="k">Recebido por dia</span><span class="mut" style="font-size:11.5px">toque numa barra</span></div>${lgBarras(ds.map(d=>Math.round((dias[d]||{r:0}).r)),{lab:i=>CX.m==='semana'?DSF[new Date(ds[i]+'T12:00').getDay()]:dbr(ds[i]).slice(0,5),tit:i=>dbr(ds[i])+(dias[ds[i]]&&dias[ds[i]].d?' · despesas '+brl(dias[ds[i]].d):''),fmt:v=>brl(v),fmtCurto:v=>v>=1000?(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+'k':n0(v),fd:i=>!util(new Date(ds[i]+'T12:00'))})}<details class="lgdet"><summary>Ver dia a dia ›</summary><table><tr><th>Dia</th><th>Recebido</th><th>Despesas</th><th>Resultado</th></tr>${Object.keys(dias).sort().map(d=>`<tr onclick="CX.m='dia';CX.ref='${d}';render()"><td>${dbr(d)}</td><td>${brl(dias[d].r)}</td><td>${brl(dias[d].d)}</td><td><b>${brl(dias[d].r-dias[d].d)}</b></td></tr>`).join('')}</table></details></div>`})():''}
-  <button class="btn sec" onclick="diaria()">Lançar diária da equipe de hoje (${brl(cfg.diaria||400)})</button>
+  <div class="grid2"><button class="btn" onclick="fEquipe()">Equipe do dia</button><button class="btn sec" onclick="fDespesa()">Outra despesa</button></div>
   <div class="k" id="cx-pag" style="margin:16px 0 6px">Recebimentos</div>${pags.length?pags.sort((p,q)=>q.data.localeCompare(p.data)).map(p=>`<div class="lin" onclick="detCorte('${p.cid}')"><span>${dbr(p.data)} · ${esc(p.cod)} · ${esc(p.cli)} <span class="mut">${esc(p.forma||'')}</span></span><b>${brl(p.valor)}</b></div>`).join(''):'<div class="mut">Nenhum</div>'}
-  <div class="k" id="cx-desp" style="margin:16px 0 6px">Despesas</div>${des.length?des.sort((p,q)=>q.data.localeCompare(p.data)).map(x=>`<div class="lin"><span>${dbr(x.data)} · ${esc(x.tipo)}${x.desc?' · '+esc(x.desc):''}</span><span class="row"><b>${brl(x.valor)}</b><button class="x" onclick="(async()=>{if(await pergunta('Apagar despesa?'))acao('del',{tab:'despesas',id:'${x.id}'},false)})()">×</button></span></div>`).join(''):'<div class="mut">Nenhuma</div>'}
+  <div class="k" id="cx-desp" style="margin:16px 0 6px">Despesas</div>${des.length?des.sort((p,q)=>q.data.localeCompare(p.data)).map(x=>`<div class="lin" onclick="fDespesa('${x.id}')"><span>${dbr(x.data)} · ${ehEq(x)&&x.desc?esc(x.desc):esc(x.tipo)+(x.desc?' · '+esc(x.desc):'')}</span><span class="row"><b>${brl(x.valor)}</b><button class="x" onclick="event.stopPropagation();(async()=>{if(await pergunta('Apagar despesa?'))acao('del',{tab:'despesas',id:'${x.id}'},false)})()">×</button></span></div>`).join(''):'<div class="mut">Nenhuma</div>'}
   <div class="k" id="cx-rec" style="margin:16px 0 6px">A receber (todos os cortes)</div>${ar.length?ar.map(x=>`<div class="lin" onclick="detCorte('${x.c.id}')"><span>${esc(x.c.cod)} · ${esc(cliDe(x.c.cli).nome)} <span class="pill ${x.c.retirado?'bad':'pe'}">${x.c.retirado?'retirado':status(x.c).t}</span></span><b>${brl(x.k.saldo)}</b></div>`).join(''):'<div class="mut">Tudo recebido</div>'}
   <h3 id="cx-aj" style="margin:22px 0 6px;font:700 13px var(--serif);color:var(--acc);letter-spacing:1px">AJUSTES DO CORTE</h3>
-  <div class="card"><div class="grid2"><div><label style="margin-top:0">Diária equipe</label><input inputmode="decimal" value="${m2(cfg.diaria??400)}" onchange="acao('cfg',{k:'diaria',v:num(this.value)},false)"></div>
-  <div><label style="margin-top:0">Preço padrão/pç</label><input inputmode="decimal" value="${m2(cfg.preco??0.4)}" onchange="acao('cfg',{k:'preco',v:num(this.value)},false)"></div>
+  <div class="card"><div class="grid2">  <div><label style="margin-top:0">Preço padrão/pç</label><input inputmode="decimal" value="${m2(cfg.preco??0.4)}" onchange="acao('cfg',{k:'preco',v:num(this.value)},false)"></div>
   <div><label>Nome do sócio</label><input value="${esc(cfg.socio||'')}" onchange="acao('cfg',{k:'socio',v:this.value},false)"></div>
   <div><label>Capacidade (rolos/dia)</label><input inputmode="numeric" value="${cfg.caprol||20}" onchange="acao('cfg',{k:'caprol',v:num(this.value)||20},false)"></div>
   <div><label>Corta no sábado?</label><select onchange="acao('cfg',{k:'sab',v:this.value},false)"><option value="1" ${cfg.sab!=='0'?'selected':''}>Sim</option><option value="0" ${cfg.sab==='0'?'selected':''}>Não</option></select></div>
@@ -929,12 +928,34 @@ function vCaixa(){const[a,b]=faixa(),inR=d=>d&&d>=a&&d<=b,cfg=D.config;
   <div style="grid-column:1/-1"><label>Nome do favorecido do PIX</label><input value="${esc(cfg.pixnome||'')}" onchange="acao('cfg',{k:'pixnome',v:this.value.trim()},false)"></div>
 </div>
   <button class="btn sec" onclick="sair()">Sair deste celular</button></div>`}
-async function diaria(){const v=+D.config.diaria||400;if((D.despesas||[]).some(x=>x.data===hoje()&&x.tipo==='Diária equipe')&&!await pergunta('Já tem diária lançada hoje. Lançar outra?'))return;
-  acao('put',{tab:'despesas',rec:{id:uid(),data:hoje(),tipo:'Diária equipe',desc:'',valor:v}},false)}
-function fDespesa(){open_(`<h2>Despesa</h2><label>Tipo</label><select id="dt"><option>Diária equipe</option><option>Custo fixo</option><option>Material</option><option>Frete</option><option>Outra</option></select>
-  <label>Descrição</label><input id="dd" placeholder="Ex.: aluguel, papel do risco…"><label>Valor</label><input id="dv" inputmode="decimal"><label>Data</label><input id="dda" type="date" value="${hoje()}">
+/* EQUIPE DO DIA: um valor para cada pessoa; abrir de novo no mesmo dia mostra o que já foi lançado e corrige sem duplicar */
+const EQF=['Cortador','Enfestador','Ajudante'];let EQ=null;
+const ehEq=x=>x.tipo==='Diária equipe',eqDia=d=>(D.despesas||[]).filter(x=>ehEq(x)&&x.data===d);
+function fEquipe(d){EQ={d:d||hoje(),L:[]};eqCarrega();open_(eqHTML())}
+function eqCarrega(){const ja=eqDia(EQ.d),L=[];EQF.forEach(n=>{const x=ja.find(y=>nrm2(y.desc)===nrm2(n));L.push({n,fixo:1,id:x?x.id:'',v:x?m2(x.valor):''})});
+  ja.filter(x=>!L.some(l=>l.id===x.id)).forEach(x=>L.push({n:x.desc||'Diária equipe',id:x.id,v:m2(x.valor)}));EQ.L=L}
+function eqUlt(){const ds=(D.despesas||[]).filter(x=>ehEq(x)&&x.data<EQ.d).map(x=>x.data).sort();return ds.length?ds[ds.length-1]:''}
+function eqHTML(){const u=eqUlt(),vazio=EQ.L.every(l=>!l.v);
+  return `<h2>Equipe do dia</h2><label>Dia</label><input type="date" value="${EQ.d}" onchange="if(this.value){EQ.d=this.value;eqCarrega();reopen(eqHTML())}">
+  ${u&&vazio?`<button class="btn sec" onclick="eqRepete()">Repetir os valores de ${dbr(u)}</button>`:''}
+  ${EQ.L.map((l,i)=>`<div class="row" style="gap:10px;margin-top:12px;align-items:center">${l.fixo?`<b style="flex:1;font-size:16px">${l.n}</b>`:`<input value="${esc(l.n)}" placeholder="Nome ou função" aria-label="Nome ou função" style="flex:1;min-width:0;margin:0" oninput="EQ.L[${i}].n=this.value">`}<span class="mut">R$</span><input inputmode="decimal" value="${esc(l.v)}" placeholder="0,00" aria-label="Valor ${esc(l.n)}" style="width:120px;flex:none;margin:0;text-align:right" oninput="EQ.L[${i}].v=this.value;eqSoma()"></div>`).join('')}
+  <button class="btn sec" onclick="EQ.L.push({n:'',id:'',v:''});reopen(eqHTML())">+ Outra pessoa</button>
+  <div class="st" style="margin-top:12px" id="eqs">${eqTot()}</div>
+  <button class="btn" onclick="eqSalva()">Salvar equipe do dia</button>
+  <button class="btn sec" onclick="fDespesa()">Outra despesa (aluguel, material, frete)</button>`}
+function eqTot(){const t=EQ.L.reduce((s,l)=>s+(num(l.v)||0),0);return `<span class="k">Total do dia</span><b>${brl(t)}</b><div class="mut" style="font-size:12.5px">${brl(t/2)} para Manuel e ${brl(t/2)} para ${esc((D.config||{}).socio||'Sócio')}</div>`}
+function eqSoma(){const e=$('#eqs');if(e)e.innerHTML=eqTot()}
+function eqRepete(){const u=eqUlt();EQ.L=EQF.map(n=>({n,fixo:1,id:'',v:''}));eqDia(u).forEach(x=>{const l=EQ.L.find(y=>nrm2(y.n)===nrm2(x.desc));if(l)l.v=m2(x.valor);else EQ.L.push({n:x.desc||'Diária equipe',id:'',v:m2(x.valor)})});reopen(eqHTML())}
+function eqSalva(){const ja=eqDia(EQ.d),A=[];for(const l of EQ.L){const v=num(l.v)||0;if(v>0&&!String(l.n).trim())return toast('Diga quem é a pessoa de '+brl(v));
+    const x=ja.find(y=>y.id===l.id);if(v>0){if(!x||x.valor!==v||x.desc!==l.n.trim())A.push(['put',{tab:'despesas',rec:{id:l.id||uid(),data:EQ.d,tipo:'Diária equipe',desc:l.n.trim(),valor:v}}])}else if(x)A.push(['del',{tab:'despesas',id:l.id}])}
+  if(!A.length)return EQ.L.some(l=>num(l.v)>0)?close_():toast('Preencha pelo menos um valor');
+  A.forEach(([a,p])=>acao(a,p,false));close_()}
+let DSP=null;
+function fDespesa(id){const x=id?(D.despesas||[]).find(y=>y.id===id):null;if(x&&ehEq(x))return fEquipe(x.data);DSP=x?x.id:'';const T=['Aluguel','Custo fixo','Material','Frete','Outra'],t=x?x.tipo:T[0];if(!T.includes(t))T.push(t);
+  open_(`<h2>${x?'Editar despesa':'Outra despesa'}</h2><label>Tipo</label><select id="dt">${T.map(o=>`<option ${o===t?'selected':''}>${esc(o)}</option>`).join('')}</select>
+  <label>Valor (R$)</label><input id="dv" inputmode="decimal" placeholder="0,00" value="${x?m2(x.valor):''}"><label>Descrição (opcional)</label><input id="dd" placeholder="Ex.: papel do risco" value="${esc(x?x.desc||'':'')}"><label>Data</label><input id="dda" type="date" value="${x?x.data:hoje()}">
   <button class="btn" onclick="salvaDesp()">Salvar</button>`)}
-function salvaDesp(){const v=num($('#dv').value);if(!(v>0))return toast('Valor');acao('put',{tab:'despesas',rec:{id:uid(),data:$('#dda').value||hoje(),tipo:$('#dt').value,desc:$('#dd').value.trim(),valor:v}})}
+function salvaDesp(){const v=num($('#dv').value);if(!(v>0))return toast('Valor');acao('put',{tab:'despesas',rec:{id:DSP||uid(),data:$('#dda').value||hoje(),tipo:$('#dt').value,desc:$('#dd').value.trim(),valor:v}})}
 
 /* ============ PORTAL DO CLIENTE (?c=chave) ============ */
 let PORTAL='',PDATA=null;
@@ -1401,7 +1422,7 @@ function precisaHTML(ocs,pr){const a=ADM(),L=[];
   return `<div class="lg-prec"><b>Precisa de você</b>`+L.map(([c,t,d,on])=>`<button class="lg-prec-i" style="--c:${c}" onclick="${on}"><b>${esc(t)}</b><small>${esc(d)}</small></button>`).join('')+`</div>`}
 const LGNAV={caixa:'mais',links:'mais',config:'mais',registro:'mais',avisos:'mais'};
 function vMaisC(){return vTelas();const a=ADM();return lgMaisView([[a&&['💰','Caixa',"ir('caixa')"],a&&['🔗','Links dos clientes',"ir('links')"]],[['🔔','Avisos',"ir('avisos')"],['🤖','Vértice',"ir('assist')"],a&&['🕘','Registro (quem fez o quê)','lgAbreRegistro()']],[['⚙️','Configurações',"ir('config')"]]])}
-function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v53'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
+function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v54'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
 </script>
 </body>
 </html>
