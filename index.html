@@ -494,7 +494,7 @@ window.addEventListener('popstate',e=>{if($('.sheet')){close_(true);history.push
 function render(){if(!D)return;
   const tabs=[['hoje','Início'],['fila','Fila'],['cortes','Cortes'],['clientes','Clientes'],['mais','Mais']];
   const aba=ABAS.includes(TAB)?TAB:ABAS.includes(DE[TAB])?DE[TAB]:(LGNAV[TAB]||TAB);$('#nav').innerHTML=tabs.map(([k,n])=>`<button class="${aba===k?'on':''}" onclick="ir('${k}')">${IC[k]}${n}</button>`).join('');
-  const V={avisos:vAvisos,assist:vAssist,fila:vFilaCorte,hoje:vHoje,cortes:vCortes,clientes:vClientes,caixa:vCaixa,links:vLinks,mais:vMaisC,config:vConfigC,registro:vRegistro}[TAB]||vHoje;
+  const V={avisos:vAvisos,assist:vAssist,fila:vFilaCorte,hoje:vHoje,cortes:vCortes,clientes:vClientes,caixa:vCaixa,socios:vSocios,links:vLinks,mais:vMaisC,config:vConfigC,registro:vRegistro}[TAB]||vHoje;
   $('#main').innerHTML=(DEMO?'<div class="demo">Modo demonstração — os dados ficam só neste aparelho. PINs: 1234 (Manuel), 5678 (sócio), 1111 (equipe).</div>':'')+vFila()+crumb()+V();
   const fab={fila:['+ Corte','fCorte()'],hoje:['+ Corte','fCorte()'],cortes:['+ Corte','fCorte()'],clientes:['+ Cliente','fCliente()'],caixa:['+ Despesa','fEquipe()']}[TAB];
   const tf=!!(fab&&(ADM()||fab[1]==='fCorte()'));$('#fabw').innerHTML=tf?`<button class="lg-fab" type="button" aria-label="${fab[0]}" onclick="${fab[1]}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><small>${fab[0].replace('+ ','')}</small></button>`:'';document.body.classList.toggle('lg-tem-fab',tf)}
@@ -1010,7 +1010,7 @@ function faixa(){const d=new Date(CX.ref+'T12:00');if(CX.m==='dia')return[CX.ref
 function anda(n){const d=new Date(CX.ref+'T12:00');if(CX.m==='dia')d.setDate(d.getDate()+n);else if(CX.m==='semana')d.setDate(d.getDate()+7*n);else d.setMonth(d.getMonth()+n,1);CX.ref=dstr(d);render()}
 function vCaixa(){const[a,b]=faixa(),inR=d=>d&&d>=a&&d<=b,cfg=D.config;
   const pags=[];D.cortes.forEach(c=>(c.pags||[]).forEach(p=>{if(inR(p.data))pags.push(Object.assign({cod:c.cod,cli:cliDe(c.cli).nome,cid:c.id},p))}));
-  const des=(D.despesas||[]).filter(x=>inR(x.data)),fat=D.cortes.filter(c=>inR(c.data)),kf=fat.map(calc),vi=kf.filter(k=>k.interno).reduce((s,k)=>s+k.valor,0);
+  const des=(D.despesas||[]).filter(x=>inR(x.data)&&!ehInv(x)),fat=D.cortes.filter(c=>inR(c.data)),kf=fat.map(calc),vi=kf.filter(k=>k.interno).reduce((s,k)=>s+k.valor,0);
   const rec=pags.reduce((s,p)=>s+(+p.valor||0),0),dsp=des.reduce((s,x)=>s+(+x.valor||0),0),res=rec-dsp;
   const titulo=CX.m==='dia'?dbrY(a):CX.m==='semana'?dbr(a)+' a '+dbr(b):['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'][+a.slice(5,7)-1]+' '+a.slice(0,4);
   const dias={};pags.forEach(p=>{(dias[p.data]=dias[p.data]||{r:0,d:0}).r+=+p.valor||0});des.forEach(x=>{(dias[x.data]=dias[x.data]||{r:0,d:0}).d+=+x.valor||0});
@@ -1050,6 +1050,7 @@ function vCaixa(){const[a,b]=faixa(),inR=d=>d&&d>=a&&d<=b,cfg=D.config;
   <div class="grid2"><button class="btn" onclick="fEquipe()">Equipe do dia</button><button class="btn sec" onclick="fDespesa()">Outra despesa</button></div>
   <div class="k" id="cx-pag" style="margin:16px 0 6px">Recebimentos</div>${pags.length?pags.sort((p,q)=>q.data.localeCompare(p.data)).map(p=>`<div class="lin" onclick="detCorte('${p.cid}')"><span>${dbr(p.data)} · ${esc(p.cod)} · ${esc(p.cli)} <span class="mut">${esc(p.forma||'')}</span></span><b>${brl(p.valor)}</b></div>`).join(''):'<div class="mut">Nenhum</div>'}
   <div class="k" id="cx-desp" style="margin:16px 0 6px">Despesas</div>${des.length?des.sort((p,q)=>q.data.localeCompare(p.data)).map(x=>`<div class="lin" onclick="fDespesa('${x.id}')"><span>${dbr(x.data)} · ${ehEq(x)&&x.desc?esc(x.desc):esc(x.tipo)+(x.desc?' · '+esc(x.desc):'')} <span class="pill ${x.pagou?'':'warn'}">${x.pagou?'pagou '+esc(nmPag(x.pagou)):'quem pagou?'}</span></span><span class="row"><b>${brl(x.valor)}</b><button class="x" onclick="event.stopPropagation();(async()=>{if(await pergunta('Apagar despesa?'))acao('del',{tab:'despesas',id:'${x.id}'},false)})()">×</button></span></div>`).join(''):'<div class="mut">Nenhuma</div>'}
+  <button class="btn sec" style="margin-top:12px" onclick="ir('socios')">🤝 Investimentos dos sócios ›</button>
   <div class="k" id="cx-rec" style="margin:16px 0 6px">A receber (todos os cortes)</div>${ar.length?ar.map(x=>`<div class="lin" onclick="detCorte('${x.c.id}')"><span>${esc(x.c.cod)} · ${esc(cliDe(x.c.cli).nome)} <span class="pill ${x.c.retirado?'bad':'pe'}">${x.c.retirado?'retirado':status(x.c).t}</span></span><b>${brl(x.k.saldo)}</b></div>`).join(''):'<div class="mut">Tudo recebido</div>'}
   <h3 id="cx-aj" style="margin:22px 0 6px;font:700 13px var(--serif);color:var(--acc);letter-spacing:1px">AJUSTES DO CORTE</h3>
   <div class="card"><div class="grid2">  <div><label style="margin-top:0">Preço padrão/pç</label><input inputmode="decimal" value="${m2(cfg.preco??0.4)}" onchange="acao('cfg',{k:'preco',v:num(this.value)},false)"></div>
@@ -1095,6 +1096,38 @@ function fDespesa(id){const x=id?(D.despesas||[]).find(y=>y.id===id):null;if(x&&
   ${pagSel('dpg',x?x.pagou||'':pagUlt())}
   <button class="btn" onclick="salvaDesp()">Salvar</button>`)}
 function salvaDesp(){const v=num($('#dv').value);if(!(v>0))return toast('Valor');const pg=pagLe('dpg');if(!pg)return toast('Diga quem pagou');acao('put',{tab:'despesas',rec:{id:DSP||uid(),data:$('#dda').value||hoje(),tipo:$('#dt').value,desc:$('#dd').value.trim(),valor:v,pagou:pg}})}
+
+
+/* ============ INVESTIMENTOS (mesa, MDF, máquinas, fiação): fora das despesas do mês, acerto meio a meio ============ */
+const ehInv=x=>x.tipo==='Investimento';let INV=null;
+function vSocios(){if(!ADM())return'<div class="empty">Só os sócios veem esta tela</div>';return`<h2 style="margin:4px 0 2px">Sócios</h2><div class="mut" style="margin-bottom:12px">Só aparece para os sócios.</div>`+vInvest()}
+function vInvest(){const L=(D.despesas||[]).filter(ehInv).sort((a,b)=>(b.data||'').localeCompare(a.data||'')),cfg=D.config||{},nS=esc(cfg.socio||'Sócio');
+  const tot=L.reduce((s,x)=>s+(+x.valor||0),0),sm=t=>L.filter(x=>x.pagou===t).reduce((s,x)=>s+(+x.valor||0),0),pm=sm('m'),ps=sm('s'),pa=sm('a'),sq=tot-pm-ps-pa,dif=(pm-ps)/2;
+  return`<div class="k" id="cx-inv" style="margin:6px 0 6px">Investimentos (montagem e equipamentos)</div>
+  <div class="card"><div class="row sp"><span class="k">Total investido</span><b class="mid">${brl(tot)}</b></div>
+   <div class="grid3" style="margin-top:8px"><div class="st"><span class="k">Manuel pagou</span><b>${brl(pm)}</b></div><div class="st"><span class="k">${nS} pagou</span><b>${brl(ps)}</b></div><div class="st"><span class="k">Dividido</span><b>${brl(pa)}</b></div></div>
+   <div style="margin-top:10px;font-weight:700;color:var(--acc)">${!L.length?'Nenhum investimento lançado':sq>0.01?'Marque quem pagou todos os investimentos':Math.abs(dif)<0.01?'Investimentos acertados meio a meio':dif>0?`${nS} deve ${brl(dif)} para Manuel`:`Manuel deve ${brl(-dif)} para ${nS}`}</div>
+   <div class="hint" style="margin-top:6px">Investimento não entra nas despesas do mês nem no custo por peça. Cada um entra com metade.</div></div>
+  ${L.map(x=>`<div class="lin" onclick="fInvest('${x.id}')"><span>${dbr(x.data)} · ${esc(x.desc||'Investimento')} <span class="pill ${x.pagou?'':'warn'}">${x.pagou==='a'?'dividido':x.pagou?'pagou '+esc(nmPag(x.pagou)):'quem pagou?'}</span>${x.foto?' 📎':''}</span><b>${brl(x.valor)}</b></div>`).join('')}
+  <button class="btn sec" onclick="fInvest()">+ Investimento (com comprovante)</button>`}
+function fInvest(id){const x=id?(D.despesas||[]).find(y=>y.id===id):null;INV={id:x?x.id:'',foto:x?x.foto||'':'',b64:''};open_(invHTML(x))}
+function invHTML(x){const v=k=>x?x[k]:'';const pg=x?x.pagou||'':'';
+  return`<h2>${x&&x.id?'Editar investimento':'Novo investimento'}</h2>
+  <label>O que foi</label><input id="iv_d" placeholder="Ex.: mesa de enfesto, MDF, máquina, fiação" value="${esc(v('desc')||'')}">
+  <label>Valor (R$)</label><input id="iv_v" inputmode="decimal" placeholder="0,00" value="${x&&x.valor?m2(x.valor):''}">
+  <label>Data</label><input id="iv_da" type="date" value="${v('data')||hoje()}">
+  <label>Quem pagou</label><div class="chips" id="ivpg">${[['m','Manuel'],['s',(D.config||{}).socio||'Sócio'],['a','Os dois (metade cada)']].map(([p,n])=>`<button type="button" class="${pg===p?'on':''}" data-p="${p}" onclick="[...this.parentNode.children].forEach(b=>b.classList.toggle('on',b===this))">${esc(n)}</button>`).join('')}</div>
+  <label>Comprovante</label><div class="grid2"><button class="btn sec" onclick="$('#ivC').click()">📷 Câmera</button><button class="btn sec" onclick="$('#ivA').click()">🖼 Arquivos</button></div>
+  <input id="ivC" type="file" accept="image/*" capture="environment" style="display:none" onchange="invFoto(this.files[0])"><input id="ivA" type="file" accept="image/*" style="display:none" onchange="invFoto(this.files[0])">
+  <div id="ivprev">${INV.b64?`<img class="ft" src="${INV.b64}" onclick="verImg(INV.b64,'Comprovante')">`:INV.foto?`<img class="ft" data-foto="${esc(INV.foto)}" onclick="verFoto('${esc(INV.foto)}')">`:''}</div>
+  <button class="btn" onclick="invSalva()">Salvar</button>
+  ${x&&x.id?`<button class="btn sec" onclick="invApaga('${x.id}')">Apagar investimento</button>`:''}`}
+async function invFoto(f){if(!f)return;try{INV.b64=await reduzir(f,1600,.82)}catch(e){return toast('Foto inválida')}$('#ivprev').innerHTML=`<img class="ft" src="${INV.b64}" onclick="verImg(INV.b64,'Comprovante')">`}
+async function invSalva(){const v=num($('#iv_v').value),d=$('#iv_d').value.trim(),b=document.querySelector('#ivpg button.on'),pg=b?b.dataset.p:'';
+  if(!d)return toast('Diga o que foi');if(!(v>0))return toast('Valor');if(!pg)return toast('Diga quem pagou');
+  let foto=INV.foto;if(INV.b64){try{loading(true,'Enviando comprovante…');foto=await sobeFoto(INV.b64)}catch(e){loading(false);return toast('Não enviou o comprovante: '+e.message)}loading(false)}
+  acao('put',{tab:'despesas',rec:{id:INV.id||uid(),data:$('#iv_da').value||hoje(),tipo:'Investimento',desc:d,valor:v,pagou:pg,foto}})}
+async function invApaga(id){if(!await pergunta('Apagar este investimento?'))return;acao('del',{tab:'despesas',id},false);close_()}
 
 /* ============ PORTAL DO CLIENTE (?c=chave) ============ */
 let PORTAL='',PDATA=null;
@@ -1287,7 +1320,7 @@ function responde(t){
     if(!L.length)return (cl?esc(cl.nome)+' não deve nada':'Ninguém deve nada agora')+'. ✅';
     return `<h4>${cl?esc(cl.nome)+' deve':'A receber'} ${brl(tot)}</h4>`+(cl?C.filter(c=>c.cli===cl.id&&calc(c).saldo>0.01&&calc(c).valor>0).map(c=>lnA(`<b>${esc(c.cod)}</b> <span class="mut">${dbr(c.data)}</span>`,`<b>${brl(calc(c).saldo)}</b>`)).join(''):L.map(([n,v])=>lnA(esc(n),`<b>${brl(v)}</b>`)).join(''))}
   if(adm&&/caixa|recebi|despesa|lucro|resultado/.test(q)){const m=hoje().slice(0,7),inM=d=>d&&d.slice(0,7)===m;
-    let rec=0;C.forEach(c=>(c.pags||[]).forEach(p=>{if(inM(p.data))rec+=+p.valor||0}));const dsp=(D.despesas||[]).filter(x=>inM(x.data)).reduce((s,x)=>s+(+x.valor||0),0);
+    let rec=0;C.forEach(c=>(c.pags||[]).forEach(p=>{if(inM(p.data))rec+=+p.valor||0}));const dsp=(D.despesas||[]).filter(x=>inM(x.data)&&x.tipo!=='Investimento').reduce((s,x)=>s+(+x.valor||0),0);
     return `<h4>Caixa do mês</h4>`+lnA('Recebido',brl(rec))+lnA('Despesas',brl(dsp))+lnA('Resultado',`<b>${brl(rec-dsp)}</b>`)}
   if(/ocorr|esperando|autoriz|aguard/.test(q)){const L=at.filter(c=>pendOc(c).length);return L.length?`<h4>${L.length} esperando o cliente</h4>`+L.map(lin).join(''):'Nenhum corte esperando o cliente. ✅'}
   if(/pront|retir|busca/.test(q)){const L=at.filter(c=>!pendOc(c).length&&!proxima(c));return L.length?`<h4>${L.length} pronto${L.length>1?'s':''} para retirar</h4>`+L.map(lin).join(''):'Nenhum corte pronto esperando retirada.'}
@@ -1556,6 +1589,7 @@ function TELAS(){const a=ADM(),at=D.cortes.filter(c=>!c.retirado);let pt=0;try{p
   a&&['Dinheiro',[['💰','Caixa','caixa',"ir('caixa')",'caixa resultado semana mes dinheiro lucro socio'],
     ['💵','A receber (quem deve)','',"irA('caixa','cx-rec')",'receber deve devendo saldo cobrar'],
     ['🧾','Recebimentos','',"irA('caixa','cx-pag')",'recebido pagamento pix pago'],
+    ['🤝','Sócios · investimentos','socios',"ir('socios')",'socios investimento mesa mdf maquina fiacao comprovante equipamento montagem'],
     ['🧮','Despesas','',"irA('caixa','cx-desp')",'despesa gasto diaria material frete'],
     ['🛠','Ajustes do corte','',"irA('caixa','cx-aj')",'ajustes capacidade rolos sabado preco pix diaria socio sair']]],
   ['App',[['🤖','Vértice','assist',"ir('assist')",'assistente perguntar conversar voz'],
@@ -1580,7 +1614,7 @@ function precisaHTML(ocs,pr){const a=ADM(),L=[];
   if(a){const ar=D.cortes.map(c=>calc(c)).filter(k=>k.saldo>0.01&&k.valor>0).reduce((s,k)=>s+k.saldo,0);if(ar>0)L.push(['#c9a24d','A receber '+brl(ar),'Quem deve dos cortes',"irA('caixa','cx-rec')"])}
   if(!L.length)return '';
   return `<div class="lg-prec"><b>Precisa de você</b>`+L.map(([c,t,d,on])=>`<button class="lg-prec-i" style="--c:${c}" onclick="${on}"><b>${esc(t)}</b><small>${esc(d)}</small></button>`).join('')+`</div>`}
-const LGNAV={caixa:'mais',links:'mais',config:'mais',registro:'mais',avisos:'mais'};
+const LGNAV={socios:'mais',caixa:'mais',links:'mais',config:'mais',registro:'mais',avisos:'mais'};
 function vMaisC(){return vTelas();const a=ADM();return lgMaisView([[a&&['💰','Caixa',"ir('caixa')"],a&&['🔗','Links dos clientes',"ir('links')"]],[['🔔','Avisos',"ir('avisos')"],['🤖','Vértice',"ir('assist')"],a&&['🕘','Registro (quem fez o quê)','lgAbreRegistro()']],[['⚙️','Configurações',"ir('config')"]]])}
 function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v60'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
 </script>
