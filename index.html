@@ -525,6 +525,9 @@ function vCortes(){const f=FC.f,q=FC.q.toLowerCase();
   ${L.length?ordena(L).map(c=>cardCorte(c)).join(''):'<div class="empty">Nada por aqui</div>'}`}
 
 /* ============ DETALHE DO CORTE ============ */
+/* dia em que o corte pode começar mesmo sem o cliente ter pago o tecido (pedido do Manuel em 23/12/2026, só nesse dia; depois a regra volta sozinha) */
+const CORTE_SEM_PAGAR=['2026-12-23'];
+const livreHoje=()=>CORTE_SEM_PAGAR.includes(hoje());
 const BUSY={};
 async function marca(id,e,t){const c=corteDe(id);if(!c)return;
   const k=id+e;if(BUSY[k]&&Date.now()-BUSY[k]<2000)return;BUSY[k]=Date.now();   // evita toque duplo
@@ -532,7 +535,7 @@ async function marca(id,e,t){const c=corteDe(id);if(!c)return;
   if(e==='contagem')return fFolhas(id,1);
   const st=etSt(c,e);if(t==='i'&&(st.on||st.ok))return;if(t==='f'&&!st.on)return;
   if((e==='infesto'||e==='corte')&&t==='i'&&(!c.modelo||!Object.values(c.enc||{}).some(n=>+n>0))){toast('Preencha o modelo e os encaixes do risco antes do enfesto');return fCorte(id)}
-  if(e==='corte'&&t==='i'&&c.compra){let v=tecCompra(c.compra);
+  if(e==='corte'&&t==='i'&&c.compra&&!livreHoje()){let v=tecCompra(c.compra);
     if(!v||!v.pago){try{loading(true,'Conferindo o pagamento no app Tecido…');await tecCompras();v=tecCompra(c.compra)}catch(er){}finally{loading(false)}}
     if(!v)return toast('Não deu para conferir o pagamento no app Tecido. Tente de novo com internet.');
     if(!v.pago)return toast('Corte não autorizado: o cliente ainda não pagou o tecido ('+c.compra+').')}
@@ -549,7 +552,7 @@ function retirar(id){const c=corteDe(id);acao('set',{tab:'cortes',id,campo:'reti
 function detCorte(id){open_(htmlCorte(id),()=>{if(corteDe(id))reopen(htmlCorte(id));else close_()});carregaFotos(id)}
 function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cliDe(c.cli),s=status(c),adm=ADM();
   let h=`<div class="row sp"><h2>${esc(c.cod)} · ${esc(cl.nome)}</h2><span class="pill ${s.k}">${esc(s.t)}</span></div>
-  <div class="mut">${esc(c.modelo||'')}${c.ref?' · risco '+esc(c.ref):''} · ${dbrY(c.data)}${c.retirado?' · retirado '+dbr(c.retirado):''}</div>${c.compra?`<div class="mut" style="margin-top:2px">Tecido da compra <b style="color:var(--ink)">${esc(c.compra)}</b>${naoPago(c)?' · <span style="color:var(--warn)">corte não autorizado, falta pagar</span>':''}</div>`:''}
+  <div class="mut">${esc(c.modelo||'')}${c.ref?' · risco '+esc(c.ref):''} · ${dbrY(c.data)}${c.retirado?' · retirado '+dbr(c.retirado):''}</div>${c.compra?`<div class="mut" style="margin-top:2px">Tecido da compra <b style="color:var(--ink)">${esc(c.compra)}</b>${naoPago(c)?' · <span style="color:var(--warn)">'+(livreHoje()?'falta pagar, corte liberado hoje':'corte não autorizado, falta pagar')+'</span>':''}</div>`:''}
   <div class="grid3" style="margin-top:12px"><div class="st"><span class="k">Peças</span><b>${n0(k.total)}</b></div><div class="st"><span class="k">Folhas</span><b>${n0(k.folhas)}</b></div><div class="st"><span class="k">Rolos</span><b>${n0(k.rolos)}</b></div></div>`;
   if(adm&&k.interno)h+=`<div class="st" style="margin-top:8px"><span class="k">Este seria o valor do corte</span><b style="font-size:17px">${brl(k.valor)}</b><div class="mut" style="font-size:12px">Não cobra por peça: a despesa é dividida entre Manuel e Sandy</div></div>`;
   else if(adm)h+=`<div class="grid3" style="margin-top:8px"><div class="st"><span class="k">Valor</span><b style="font-size:17px">${brl(k.valor)}</b></div><div class="st"><span class="k">Pago</span><b style="font-size:17px">${brl(k.pago)}</b></div><div class="st"><span class="k">Saldo</span><b style="font-size:17px;color:${k.saldo>0.01?'var(--warn)':'var(--ok)'}">${brl(k.saldo)}</b></div></div>`;
@@ -1077,7 +1080,7 @@ function cortarPedido(cod){const v=tecCompra(cod);if(!v)return;  let c=(D.client
 function vPedidosTec(){if(!ADM())return '';tecAuto();
   const L=pedidosTec(),bt=tecFalta()?`<button class="btn sec" style="margin-bottom:10px" onclick="tecCompras().then(render).catch(e=>toast(e.message))">Buscar mais pedidos no app Tecido</button>`:'';if(!L.length)return bt;
   return bt+`<div class="k" style="margin:4px 0 6px">Pedidos de corte · app Tecido</div>`+L.map(({v,d})=>`<div class="item" style="cursor:default"><div class="row sp"><div style="min-width:0"><b>${esc(v.cliente)}</b><div class="mut" style="font-size:13px">Compra ${esc(v.cod)} · ${dbr(v.data)}</div><div style="font-size:13px;margin-top:3px">${Object.entries(d).map(([k,n])=>`${dot(k)} ${esc(k)} <b>${n}</b>`).join(' · ')}</div></div>
-  <button class="btn sm${v.pago?'':' sec'}" style="flex:none" onclick="cortarPedido('${esc(v.cod)}')">${v.pago?'Cortar':'Pôr na fila'}</button></div>${v.pago?'':'<div class="row" style="gap:8px;margin-top:6px"><span class="pill warn">Não autorizado</span><span class="mut" style="font-size:12px">Pode descansar e enfestar. O corte libera quando o cliente pagar.</span></div>'}</div>`).join('')}
+  <button class="btn sm${v.pago?'':' sec'}" style="flex:none" onclick="cortarPedido('${esc(v.cod)}')">${v.pago?'Cortar':'Pôr na fila'}</button></div>${v.pago?'':`<div class="row" style="gap:8px;margin-top:6px"><span class="pill warn">${livreHoje()?'Falta pagar':'Não autorizado'}</span><span class="mut" style="font-size:12px">${livreHoje()?'Hoje o corte está liberado mesmo sem pagamento.':'Pode descansar e enfestar. O corte libera quando o cliente pagar.'}</span></div>`}</div>`).join('')}
 function vFilaCorte(){const P=previsoes(),and=ordFila(D.cortes.filter(emAnd)),fila=ordFila(D.cortes.filter(naFila)),adm=ADM(),cap=+(D.config||{}).caprol||20;
   const rol=fila.reduce((s,c)=>s+calc(c).rolos,0);
   let h=`<div class="grid3" style="margin-bottom:10px"><div class="st"><span class="k">Na fila</span><b>${fila.length}</b></div><div class="st"><span class="k">Rolos</span><b>${n0(rol)}</b></div><div class="st"><span class="k">Fila até</span><b style="font-size:16px">${fila.length?dsem(P[fila[fila.length-1].id]):'—'}</b></div></div>
@@ -1087,7 +1090,7 @@ function vFilaCorte(){const P=previsoes(),and=ordFila(D.cortes.filter(emAnd)),fi
   return h}
 function naoPago(c){if(!c.compra)return false;const v=tecCompra(c.compra);return !!v&&!v.pago}
 function itemFila(c,P,n,adm,prim,ult){const k=calc(c),cl=cliDe(c.cli),s=status(c);
-  return`<div class="item" onclick="detCorte('${c.id}')"><div class="row sp"><div class="row" style="gap:10px;min-width:0">${n?`<b class="mid acc" style="width:26px">${n}º</b>`:''}<div style="min-width:0"><b>${esc(c.cod)} · ${esc(cl.nome)}</b>${naoPago(c)?' <span class="pill warn">Não autorizado</span>':''}<div class="mut" style="font-size:13px">${esc(c.modelo||'')} · ${n0(k.rolos)} rolos · ${n?'previsão':'termina'} <b style="color:var(--ink)">${P[c.id]?dsem(P[c.id]):'—'}</b></div></div></div>
+  return`<div class="item" onclick="detCorte('${c.id}')"><div class="row sp"><div class="row" style="gap:10px;min-width:0">${n?`<b class="mid acc" style="width:26px">${n}º</b>`:''}<div style="min-width:0"><b>${esc(c.cod)} · ${esc(cl.nome)}</b>${naoPago(c)?` <span class="pill warn">${livreHoje()?'Falta pagar':'Não autorizado'}</span>`:''}<div class="mut" style="font-size:13px">${esc(c.modelo||'')} · ${n0(k.rolos)} rolos · ${n?'previsão':'termina'} <b style="color:var(--ink)">${P[c.id]?dsem(P[c.id]):'—'}</b></div></div></div>
   ${adm&&n?`<div class="row" style="gap:4px;flex:none"><button class="btn sm sec" style="padding:6px 10px" ${prim?'disabled':''} onclick="event.stopPropagation();moveFila('${c.id}',-1)">▲</button><button class="btn sm sec" style="padding:6px 10px" ${ult?'disabled':''} onclick="event.stopPropagation();moveFila('${c.id}',1)">▼</button></div>`:`<span class="pill ${s.k}">${esc(s.t)}</span>`}</div></div>`}
 function moveFila(id,dir){const L=ordFila(D.cortes.filter(naFila)),i=L.findIndex(c=>c.id===id),j=i+dir;if(i<0||j<0||j>=L.length)return;
   [L[i],L[j]]=[L[j],L[i]];L.forEach((c,x)=>{if(c.fila!==x+1)acao('set',{tab:'cortes',id:c.id,campo:'fila',valor:x+1},false)})}
@@ -1404,7 +1407,7 @@ function pergunta(msg,sim,perigo){return new Promise(res=>{const el=document.get
 function pedeValor(msg,ini){return new Promise(res=>{const el=document.getElementById('cfm'),e=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   el.innerHTML=`<div class="sheet" id="cfmb"><div><h2>Informe</h2><p style="font-size:14px;margin:4px 0 10px">${e(msg)}</p><input id="cfv" value="${e(ini)}"><button class="btn" id="cfok">OK</button><button class="btn sec" id="cfno">Cancelar</button></div></div>`;
   const v=()=>document.getElementById('cfv').value,fim=x=>{el.innerHTML='';res(x)};document.getElementById('cfok').onclick=()=>fim(v());document.getElementById('cfno').onclick=()=>fim(null);document.getElementById('cfv').onkeydown=ev=>{if(ev.key==='Enter')fim(v())};setTimeout(()=>{const i=document.getElementById('cfv');if(i){i.focus();i.select()}},60)})}
-if('serviceWorker' in navigator){const tinha=!!navigator.serviceWorker.controller;let rec=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!tinha||rec)return;rec=true;const m=document.getElementById('modal');if(!(m&&m.innerHTML)&&!document.getElementById('cfm').innerHTML)location.reload()})}
+if('serviceWorker' in navigator){const tinha=!!navigator.serviceWorker.controller;let rec=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!tinha||rec)return;if(document.querySelector('.sheet'))return;rec=true;const m=document.getElementById('modal');if(!(m&&m.innerHTML)&&!document.getElementById('cfm').innerHTML)location.reload()})}
 </script>
 <script>
 /* ===== Logari · folhas no padrão iPhone: alça, botão fechar e arrastar para baixo ===== */
@@ -1497,7 +1500,7 @@ function precisaHTML(ocs,pr){const a=ADM(),L=[];
   if(ocs.length)L.push(['#ff7a59',ocs.length+' esperando o cliente','Ocorrência para o cliente autorizar',"irA('hoje','hj-oc')"]);
   if(a){let pt=[],np=0;try{pt=pedidosTec();np=D.cortes.filter(c=>!c.retirado&&naoPago(c)).length}catch(e){}
     if(pt.length)L.push(['#e0b55a',pt.length+' pedido'+(pt.length>1?'s':'')+' do app Tecido','Tecido liberado para cortar',"ir('fila')"]);
-    if(np)L.push(['#e0b55a',np+' corte'+(np>1?'s':'')+' sem pagamento','Não autorizado: só corta depois de pagar',"ir('fila')"])}
+    if(np)L.push(['#e0b55a',np+' corte'+(np>1?'s':'')+' sem pagamento',livreHoje()?'Corte liberado hoje mesmo sem pagamento':'Não autorizado: só corta depois de pagar',"ir('fila')"])}
   if(pr.length)L.push(['#8fbf7a',pr.length+' pronto'+(pr.length>1?'s':'')+' para retirar','Esperando o cliente buscar',"irA('hoje','hj-pr')"]);
   if(a){const ar=D.cortes.map(c=>calc(c)).filter(k=>k.saldo>0.01&&k.valor>0).reduce((s,k)=>s+k.saldo,0);if(ar>0)L.push(['#c9a24d','A receber '+brl(ar),'Quem deve dos cortes',"irA('caixa','cx-rec')"])}
   if(!L.length)return '';
