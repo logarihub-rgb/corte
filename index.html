@@ -519,6 +519,7 @@ async function marca(id,e,t){const c=corteDe(id);if(!c)return;
   if(e==='embalagem')return fEmb(id);
   if(e==='contagem')return fFolhas(id,1);
   const st=etSt(c,e);if(t==='i'&&(st.on||st.ok))return;if(t==='f'&&!st.on)return;
+  if((e==='infesto'||e==='corte')&&t==='i'&&(!c.modelo||!Object.values(c.enc||{}).some(n=>+n>0))){toast('Preencha o modelo e os encaixes do risco antes do enfesto');return fCorte(id)}
   if(e==='corte'&&t==='i'&&c.compra){let v=tecCompra(c.compra);
     if(!v||!v.pago){try{loading(true,'Conferindo o pagamento no app Tecido…');await tecCompras();v=tecCompra(c.compra)}catch(er){}finally{loading(false)}}
     if(!v)return toast('Não deu para conferir o pagamento no app Tecido. Tente de novo com internet.');
@@ -616,7 +617,7 @@ function verFotoForm(){const b=FORM&&(FORM._fotoB64||FOTOS[FORM.foto]);if(b)retu
 let FORM=null;
 function fCorte(id){const c=id?corteDe(id):null,cfg=D.config;
   FORM=c?JSON.parse(JSON.stringify(c)):{id:uid(),cod:proxCod(),cli:'',data:hoje(),modelo:'',ref:'',aprov:'',comp:'',larg:'',enc:{R1:0,R3:0},ret:{},packs:0,preco:'',cores:[],foto:'',obs:'',log:[],ocorr:[],pags:[]};
-  FORM._tams=c?Object.keys(Object.assign({},c.enc,c.ret)):['R1','R3'];FORM._novo=!c;FORM._fotoB64='';FORM._ret=c?Object.values(c.ret||{}).some(v=>+v):false;FORM.ret=FORM.ret||{};
+  FORM._tams=c&&Object.keys(Object.assign({},c.enc,c.ret)).length?Object.keys(Object.assign({},c.enc,c.ret)):['R1','R3'];FORM._novo=!c;FORM._fotoB64='';FORM._ret=c?Object.values(c.ret||{}).some(v=>+v):false;FORM.ret=FORM.ret||{};
   open_(htmlForm());carregaFotos()}
 function htmlForm(){const F=FORM,adm=ADM(),k=calc(Object.assign({},F,{enc:pick(F.enc),ret:F._ret?pick(F.ret):{}}));
   const cls=(D.clientes||[]).slice().sort((a,b)=>a.nome.localeCompare(b.nome));
@@ -668,8 +669,7 @@ function okCores(){FORM._pick.sel.forEach(c=>{if(!FORM.cores.some(x=>x.cor===c))
 async function salvaCorte(){const F=FORM;
   if(!F.cli)return toast('Escolha o cliente');
   if(F.cli==='__novo'){const nm=(F._nnome||'').trim();if(!nm)return toast('Nome do cliente');const c={id:uid(),nome:nm,tel:(F._ntel||'').replace(/\D/g,''),preco:D.config.preco||0.4,fora:false,chave:chave()};acao('put',{tab:'clientes',rec:c},false);F.cli=c.id}
-  if(!F.modelo)return toast('Informe o modelo');
-  if(!Object.keys(pick(F.enc)).length)return toast('Informe os encaixes');
+  /* modelo e encaixes (risco) podem vir depois: o tecido descansa antes; são cobrados no início do enfesto */
   if(!F.cores.length)return toast('Adicione as cores do tecido');
   if(F._fotoB64){try{loading(true,'Enviando foto…');F.foto=await sobeFoto(F._fotoB64)}catch(e){toast('Foto não subiu (sem sinal?) — salvei sem a foto')}finally{loading(false)}}
   if(F.preco===''||F.preco==null)F.preco=+(cliDe(F.cli).preco??D.config.preco??0.4);
@@ -1425,7 +1425,7 @@ function precisaHTML(ocs,pr){const a=ADM(),L=[];
   return `<div class="lg-prec"><b>Precisa de você</b>`+L.map(([c,t,d,on])=>`<button class="lg-prec-i" style="--c:${c}" onclick="${on}"><b>${esc(t)}</b><small>${esc(d)}</small></button>`).join('')+`</div>`}
 const LGNAV={caixa:'mais',links:'mais',config:'mais',registro:'mais',avisos:'mais'};
 function vMaisC(){return vTelas();const a=ADM();return lgMaisView([[a&&['💰','Caixa',"ir('caixa')"],a&&['🔗','Links dos clientes',"ir('links')"]],[['🔔','Avisos',"ir('avisos')"],['🤖','Vértice',"ir('assist')"],a&&['🕘','Registro (quem fez o quê)','lgAbreRegistro()']],[['⚙️','Configurações',"ir('config')"]]])}
-function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v55'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
+function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v56'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
 </script>
 </body>
 </html>
