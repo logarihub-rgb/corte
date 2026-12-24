@@ -636,7 +636,7 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
   // embalagem
   {const P=pk(c);if(P.n||etSt(c,'embalagem').ok){h+=`<h3>Embalagem</h3><div class="grid2"><div class="st"><span class="k">Packs por volume</span><b>${P.n||'—'}</b></div><div class="st"><span class="k">Volumes</span><b>${P.vol||k.sacos.length||'—'}</b></div></div>`;
    if(k.sacos.length)h+=`<table style="margin-top:8px"><tr><th>Volume</th><th>Tamanho</th><th>Packs</th><th>Peças</th></tr>${k.sacos.map(s=>`<tr><td>${s.n}</td><td>${esc(s.tam)}${s.ret?' <span class="pill">retalho</span>':''}</td><td>${s.packs}</td><td>${s.folhas?n0(s.pecas):'—'}</td></tr>`).join('')}</table>
-    ${etSt(c,'contagem').ok?`<button class="btn sec" onclick="etiquetas('${id}')">Imprimir etiquetas dos volumes</button>`:'<div class="hint">As etiquetas saem depois da contagem de papagaio.</div>'}`;
+    ${etSt(c,'contagem').ok?`<button class="btn sec" onclick="etiquetas('${id}')">🖨 Imprimir todas as etiquetas${!c.pai&&filhos(id).length?' (principal e retalho)':''}</button><button class="btn sec" onclick="fImpressao('${id}')">Escolher quais etiquetas imprimir</button>`:'<div class="hint">As etiquetas saem depois da contagem de papagaio.</div>'}`;
    h+=`<button class="btn sec" onclick="fEmb('${id}')">Corrigir embalagem</button>`}}
   // pagamento
   if(adm&&!k.interno){h+=`<h3>Pagamento</h3><div class="mut" style="font-size:13px">${n0(k.total)} peças × ${brl(k.preco)} = <b class="acc">${brl(k.valor)}</b></div>`
@@ -936,10 +936,27 @@ function entregaPDF(file,titulo,o){const fs=Array.isArray(file)?file:[file];PDFF
     try{await navigator.share(o?{files:fs,text:o.t}:{files:fs,title:PDFF.name})}catch(e){if(e.name==='InvalidStateError'||e.name==='NotAllowedError'||e.name==='TypeError')falha();else if(e.name!=='AbortError')toast('Não deu para compartilhar: '+e.message)}finally{clearTimeout(t);SHARE_ON=false}};
   $('#pdfB').onclick=()=>fs.forEach((f,i)=>setTimeout(()=>abrePDF(f),i*700))}
 
-async function etiquetas(id,n){if(!etSt(corteDe(id),'contagem').ok)return toast('Conte os papagaios antes de imprimir as etiquetas');const c0=corteDe(id),c=n?Object.assign({},c0,{packs:{n,vol:0}}):c0,k=calc(c),cl=cliDe(c.cli);loading(true,'Gerando etiquetas…');try{
-  // etiqueta térmica 10x15 cm (100x150 mm, em pé): 1 saco por página, só preto
-  const J=await libPDF(),doc=new J({unit:'mm',format:[100,150],orientation:'portrait'}),W=100,m=6,N=k.sacos.length;
-  k.sacos.forEach((s,i)=>{if(i)doc.addPage([100,150],'portrait');doc.setTextColor(0);doc.setDrawColor(0);doc.setLineWidth(.6);
+/* etiquetas do corte e dos retalhos dele, uma por página, na ordem de impressão */
+function etqLista(id,n){const c0=corteDe(id);if(!c0)return[];const L=[c0,...(c0.pai?[]:filhos(id))],out=[];
+  L.forEach(x=>{if(!etSt(x,'contagem').ok)return;const c=n&&x.id===id?Object.assign({},x,{packs:{n,vol:0}}):x,k=calc(c),cl=cliDe(c.cli),N=k.sacos.length,rt=c.pai?'Retalho · ':'';
+    k.sacos.forEach(s=>out.push({c,t:`${rt}Saco ${s.n} de ${N} · ${s.tam} · ${s.packs} pack${s.packs>1?'s':''}`,d:doc=>desenhaSaco(doc,c,k,cl,s,N)}));
+    if(!k.retT&&!c.pai)out.push({c,t:'Etiqueta das pontas (guardar para o retalho)',d:doc=>desenhaRetalho(doc,c,k,cl)});
+    out.push({c,t:rt+'Papagaio',d:doc=>desenhaPapagaio(doc,c,k,cl)})});return out}
+async function pdfEtq(L,nome){if(!L.length)return toast('Nenhuma etiqueta marcada');loading(true,'Gerando etiquetas…');try{const J=await libPDF(),doc=new J({unit:'mm',format:[100,150],orientation:'portrait'});
+  L.forEach((x,i)=>{if(i)doc.addPage([100,150],'portrait');x.d(doc)});const blob=doc.output('blob');loading(false);entregaPDF(new File([blob],nome,{type:'application/pdf'}),'Etiquetas prontas')}catch(e){loading(false);toast(e.message)}}
+/* tudo junto: o corte principal e os retalhos dele saem no mesmo PDF */
+async function etiquetas(id,n){if(!etSt(corteDe(id),'contagem').ok)return toast('Conte os papagaios antes de imprimir as etiquetas');const c=corteDe(id);
+  const fl=c.pai?[]:filhos(id).filter(x=>!etSt(x,'contagem').ok);if(fl.length)setTimeout(()=>toast(fl.map(x=>x.cod).join(', ')+' ainda sem as folhas: ficou de fora'),1500);
+  pdfEtq(etqLista(id,n),`Etiquetas ${c.cod}.pdf`)}
+/* impressão: escolher cada etiqueta e imprimir só as marcadas */
+let ESEL=null;
+function fImpressao(id){const L=etqLista(id);if(!L.length)return toast('Conte os papagaios antes de imprimir as etiquetas');ESEL={id,sel:L.map(()=>true)};open_(htmlImpressao())}
+function htmlImpressao(){const L=etqLista(ESEL.id),n=ESEL.sel.filter(Boolean).length;let ult='';
+  return`<h2>Impressão</h2><div class="mut">Marque as etiquetas que quer imprimir.</div><div class="row" style="gap:8px;margin:10px 0"><button class="btn sm sec" onclick="ESEL.sel=ESEL.sel.map(()=>true);reopen(htmlImpressao())">Todas</button><button class="btn sm sec" onclick="ESEL.sel=ESEL.sel.map(()=>false);reopen(htmlImpressao())">Nenhuma</button></div>
+  ${L.map((x,i)=>{const h=x.c.cod!==ult?`<div class="k" style="margin:12px 4px 6px">${esc(x.c.cod)}${x.c.pai?' · retalho':' · principal'}</div>`:'';ult=x.c.cod;
+    return h+`<label class="lin" style="cursor:pointer"><span class="nm"><input type="checkbox" ${ESEL.sel[i]?'checked':''} onchange="ESEL.sel[${i}]=this.checked;reopen(htmlImpressao())" style="width:22px;height:22px;margin-right:10px;accent-color:var(--acc)">${esc(x.t)}</span></label>`}).join('')}
+  <button class="btn" style="margin-top:12px" ${n?'':'disabled'} onclick="pdfEtq(etqLista(ESEL.id).filter((x,i)=>ESEL.sel[i]),'Etiquetas ${esc(corteDe(ESEL.id).cod)} escolhidas.pdf')">🖨 Imprimir ${n} etiqueta${n===1?'':'s'}</button>`}
+function desenhaSaco(doc,c,k,cl,s,N){const W=100,m=6;doc.setTextColor(0);doc.setDrawColor(0);doc.setLineWidth(.6);
     /* retalho: faixa preta escrita RETALHO no topo e no rodapé, para não misturar com os sacos do corte principal */
     if(c.pai){const pc=(corteDe(c.pai)||{}).cod||'';doc.setFillColor(0);doc.rect(0,0,W,13,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(17);doc.text('RETALHO',m,9.5);doc.setFontSize(10);doc.text((pc?'do '+pc+' · ':'')+dbrY(c.data),W-m,9.5,{align:'right'});doc.setTextColor(0)}
     else{doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('SANDEL',m,10);doc.setFont('helvetica','normal');doc.text(dbrY(c.data),W-m,10,{align:'right'})}
@@ -957,13 +974,7 @@ async function etiquetas(id,n){if(!etSt(corteDe(id),'contagem').ok)return toast(
     const cs=s.folhas?k.cores.filter(x=>s.ret?x.fret:x.folhas).map(x=>x.cor+' '+n0((s.ret?x.fret:x.folhas)*s.packs)):k.cores.map(x=>x.cor);
     doc.setFontSize(11);doc.text(doc.splitTextToSize(cs.join(' · '),W-2*m).slice(0,2),m,116);
     if(s.ret){doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('RETALHO',W-m,128,{align:'right'})}
-    doc.setFillColor(0);doc.rect(m,132,W-2*m,13,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text((c.pai?'RETALHO · ':'')+'SACO '+s.n+' DE '+N,W/2,141,{align:'center'})});
-  // corte sem retalho: sai também a etiqueta de retalho, para guardar as pontas e cortar depois
-  const pontas=!k.retT&&!c.pai;if(pontas){if(N)doc.addPage([100,150],'portrait');desenhaRetalho(doc,c,k,cl)}
-  // por último, a etiqueta de papagaio
-  if(N||pontas)doc.addPage([100,150],'portrait');desenhaPapagaio(doc,c,k,cl);
-  const blob=doc.output('blob');loading(false);entregaPDF(new File([blob],`Etiquetas ${c.cod}.pdf`,{type:'application/pdf'}),'Etiquetas prontas')
-  }catch(e){loading(false);toast(e.message)}}
+    doc.setFillColor(0);doc.rect(m,132,W-2*m,13,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text((c.pai?'RETALHO · ':'')+'SACO '+s.n+' DE '+N,W/2,141,{align:'center'})}
 
 /* etiqueta de papagaio: a última de todas, para grudar no papagaio com tudo do corte */
 function desenhaPapagaio(doc,c,k,cl){const W=100,m=6,L=W-2*m;doc.setTextColor(0);doc.setDrawColor(0);doc.setLineWidth(.5);
