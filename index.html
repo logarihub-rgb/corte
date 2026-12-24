@@ -295,7 +295,7 @@ function getStore(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
 function loading(on,txt){let e=$('#ld');if(on&&!e){e=document.createElement('div');e.id='ld';e.className='load';document.body.appendChild(e)}if(e&&on)e.textContent=txt||'Carregando…';if(!on&&e)e.remove()}
 
-const ETAPAS=[['descanso','Descanso do tecido'],['infesto','Enfesto'],['corte','Corte'],['embalagem','Embalagem'],['contagem','Contagem dos papagaios']];
+const ETAPAS=[['descanso','Descanso do tecido'],['infesto','Enfesto'],['corte','Corte'],['embalagem','Embalagem'],['contagem','Contagem de papagaio']];
 const TIMED={descanso:1,infesto:1,corte:1};
 const ETN=Object.fromEntries(ETAPAS);
 const CORES={Preto:'#141414',Marrom:'#6b4226',Branco:'#f4f4f2',Marfim:'#efe6cf',Marinho:'#1f2d5a',Azul:'#2b4c9b',Rubro:'#8e1b1b',Rubi:'#9b1240',Hera:'#2f5d3a',Amarelo:'#e3c13b',Frozen:'#a9d3e6'};
@@ -500,6 +500,8 @@ function render(){if(!D)return;
   const tf=!!(fab&&(ADM()||fab[1]==='fCorte()'));$('#fabw').innerHTML=tf?`<button class="lg-fab" type="button" aria-label="${fab[0]}" onclick="${fab[1]}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><small>${fab[0].replace('+ ','')}</small></button>`:'';document.body.classList.toggle('lg-tem-fab',tf)}
 let SHEETFN=null;
 function open_(html,fn){close_(true);const s=document.createElement('div');s.className='sheet';s.innerHTML=`<div>${html}</div>`;s.onclick=e=>{if(e.target===s)close_()};document.body.appendChild(s);SHEETFN=fn||null;history.pushState({t:TAB,s:1},'');carregaFotos()}
+/* redesenha a ficha só quando a pessoa sai dos campos: assim o próximo campo tocado não perde o número */
+function reLater(fn){clearTimeout(window._rl);window._rl=setTimeout(function t(){const a=document.activeElement;if(a&&a.tagName==='INPUT'&&a.closest('.sheet')){a.addEventListener('blur',()=>{clearTimeout(window._rl);window._rl=setTimeout(t,80)},{once:true});return}fn()},80)}
 function reopen(html){const s=$('.sheet>div');if(!s)return;const y=s.scrollTop;s.innerHTML=html;s.scrollTop=y;carregaFotos()}
 function close_(nohist){const s=$('.sheet');if(s)s.remove();SHEETFN=null}
 
@@ -515,7 +517,7 @@ function cardCorte(c,btn=true){const k=calc(c),s=status(c),cl=cliDe(c.cli),p=pro
     else b=`<button class="btn sm sec" onclick="event.stopPropagation();retirar('${c.id}')">Retirado</button>`}
   const saldo=ADM()&&k.saldo>0.01&&k.valor>0?`<span class="pill ${c.retirado?'bad':'pe'}">a receber ${brl(k.saldo)}</span>`:'';
   return`<div class="item" onclick="detCorte('${c.id}')"><div class="row sp"><b>${esc(c.cod)} · ${esc(cl.nome)}</b><span class="pill ${s.k}">${esc(s.t)}</span></div>
-  <div class="row sp" style="margin-top:4px"><span class="mut">${esc(c.modelo||'')}${c.ref?' · '+esc(c.ref):''} · ${dbr(c.data)} · ${k.total?n0(k.total)+' pç':n0(k.rolos)+' rolos'}${naFila(c)&&!c.retirado?' · <span class="acc">na fila</span>':''}${c.compra?' · 🧵 '+esc(c.compra):''}</span></div>
+  <div class="row sp" style="margin-top:4px"><span class="mut">${esc(c.modelo||'')}${c.ref?' · '+esc(c.ref):''} · ${dbr(c.data)} · ${k.total?n0(k.total)+' pç':n0(k.rolos)+(k.rolos==1?' rolo':' rolos')}${naFila(c)&&!c.retirado?' · <span class="acc">na fila</span>':''}${c.compra?' · 🧵 '+esc(c.compra):''}</span></div>
   ${c.retirado?'':`<div class="lgst">${ETAPAS.map(([e,n])=>{const st=etSt(c,e);return`<i class="${st.ok?'ok':st.on?'on':''}" title="${esc(n)}"></i>`}).join('')}</div>`}
   ${b||saldo?`<div class="row sp" style="margin-top:8px">${saldo||'<span></span>'}${b}</div>`:''}</div>`}
 function vHoje(){const at=ordena(D.cortes.filter(c=>!c.retirado));
@@ -560,7 +562,7 @@ function snackDesf(id,e,txt){let b=$('#snk');b&&b.remove();b=document.createElem
 function rotEt(e,t){if(e==='embalagem')return'Embalar';if(e==='contagem')return'Contar folhas';return(t==='f'?'Finalizar ':'Iniciar ')+ETN[e].split(' ')[0].toLowerCase()}
 async function pular(id,e){if(!await pergunta(`Marcar "${ETN[e]}" como feito (sem horário)?`))return;const em=new Date().toISOString();
   acao('push',{tab:'cortes',id,campo:'log',item:{id:uid(),e,t:'f',em,por:D.user.nome,pulo:1}},false)}
-function retirar(id){const c=corteDe(id);acao('set',{tab:'cortes',id,campo:'retirado',valor:c.retirado?'':hoje()},false)}
+async function retirar(id){const c=corteDe(id),k=calc(c);if(!c.retirado&&k.saldo>0.01&&!await pergunta(`${c.cod} ainda deve ${brl(k.saldo)}. Marcar como retirado mesmo assim?`))return;acao('set',{tab:'cortes',id,campo:'retirado',valor:c.retirado?'':hoje()},false)}
 function detCorte(id){open_(htmlCorte(id),()=>{if(corteDe(id))reopen(htmlCorte(id));else close_()});carregaFotos(id)}
 function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cliDe(c.cli),s=status(c),adm=ADM();
   let h=`<div class="row sp"><h2>${esc(c.cod)} · ${esc(cl.nome)}</h2><span class="pill ${s.k}">${esc(s.t)}</span></div>
@@ -576,7 +578,7 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
   h+=`<h3>Etapas</h3>`+ETAPAS.map(([e,n])=>{const st=etSt(c,e);let info='',b='';
     if(st.ok)info=st.f.pulo?'feito':(TIMED[e]&&st.i?hm(st.i.em)+' – '+hm(st.f.em)+' · '+dur(st.i.em,st.f.em)+' · '+esc(st.i.por):dhm(st.f.em)+' · '+esc(st.f.por||''));
     else if(st.on)info='desde '+dhm(st.i.em)+' ('+dur(st.i.em,new Date().toISOString())+') · '+esc(st.i.por);
-    if(e==='embalagem'&&st.ok){const P=pk(c);if(P.n)info+=' · '+P.n+' pack'+(P.n>1?'s':'')+'/saco · '+(P.vol||k.sacos.length)+' volumes'}
+    if(e==='embalagem'&&st.ok){const P=pk(c);if(P.n)info+=' · '+P.n+' pack'+(P.n>1?'s':'')+'/volume · '+(P.vol||k.sacos.length)+' volumes'}
     if(!c.retirado){if(!TIMED[e]){if(!st.ok)b=`<button class="btn sm" onclick="marca('${id}','${e}','f')">${rotEt(e,'f')}</button>`}
       else if(st.on)b=`<button class="btn sm" onclick="marca('${id}','${e}','f')">Finalizar</button>`;else if(!st.ok)b=`<button class="btn sm sec" onclick="marca('${id}','${e}','i')">Iniciar</button>`+`<button class="x" style="color:var(--mut);font-size:13px" onclick="pular('${id}','${e}')">pular</button>`}
     if(e==='infesto'&&!st.ok&&(c.cores||[]).some(x=>+x.rolos>0))b=`<button class="btn sm sec" onclick="fichaInfesto('${id}')">🖨 Ordem</button>`+b;
@@ -607,9 +609,9 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
   if(k.folhas)h+=`<button class="btn sec" onclick="fFolhas('${id}')">Corrigir folhas</button>`;else h+=`<div class="hint">As folhas de cada cor são lançadas na contagem dos papagaios.</div>`;
   const sq=seqHtml(c.cores);if(sq)h+=`<h3>Ordem do infesto</h3>${sq}<button class="btn sec" onclick="fichaInfesto('${id}')">🖨 Imprimir ordem do infesto (10x15)</button>`;
   // embalagem
-  {const P=pk(c);if(P.n||etSt(c,'embalagem').ok){h+=`<h3>Embalagem</h3><div class="grid2"><div class="st"><span class="k">Packs por saco</span><b>${P.n||'—'}</b></div><div class="st"><span class="k">Volumes (sacos)</span><b>${P.vol||k.sacos.length||'—'}</b></div></div>`;
-   if(k.sacos.length)h+=`<table style="margin-top:8px"><tr><th>Saco</th><th>Tamanho</th><th>Packs</th><th>Peças</th></tr>${k.sacos.map(s=>`<tr><td>${s.n}</td><td>${esc(s.tam)}${s.ret?' <span class="pill">retalho</span>':''}</td><td>${s.packs}</td><td>${s.folhas?n0(s.pecas):'—'}</td></tr>`).join('')}</table>
-    <button class="btn sec" onclick="etiquetas('${id}')">Imprimir etiquetas dos sacos</button>`;
+  {const P=pk(c);if(P.n||etSt(c,'embalagem').ok){h+=`<h3>Embalagem</h3><div class="grid2"><div class="st"><span class="k">Packs por volume</span><b>${P.n||'—'}</b></div><div class="st"><span class="k">Volumes</span><b>${P.vol||k.sacos.length||'—'}</b></div></div>`;
+   if(k.sacos.length)h+=`<table style="margin-top:8px"><tr><th>Volume</th><th>Tamanho</th><th>Packs</th><th>Peças</th></tr>${k.sacos.map(s=>`<tr><td>${s.n}</td><td>${esc(s.tam)}${s.ret?' <span class="pill">retalho</span>':''}</td><td>${s.packs}</td><td>${s.folhas?n0(s.pecas):'—'}</td></tr>`).join('')}</table>
+    <button class="btn sec" onclick="etiquetas('${id}')">Imprimir etiquetas dos volumes</button>`;
    h+=`<button class="btn sec" onclick="fEmb('${id}')">Corrigir embalagem</button>`}}
   // pagamento
   if(adm&&!k.interno){h+=`<h3>Pagamento</h3><div class="mut" style="font-size:13px">${n0(k.total)} peças × ${brl(k.preco)} = <b class="acc">${brl(k.valor)}</b></div>`
@@ -625,23 +627,23 @@ function fEmb(id){const c=corteDe(id),P=pk(c);EMB={id,n:P.n||0};open_(htmlEmb())
 function embCalc(){const c=corteDe(EMB.id);return calc(Object.assign({},c,{packs:{n:EMB.n||0,vol:0}}))}
 function htmlEmb(){const c=corteDe(EMB.id),n=EMB.n||0,k=embCalc();
   let h=`<h2>Embalagem</h2><div class="mut">${esc(c.cod)} · ${esc(c.modelo||'')}</div>
-  <div style="margin-top:14px"><b>Quantos packs cabem em um saco?</b></div>
+  <div style="margin-top:14px"><b>Quantos packs cabem em um volume?</b></div>
   <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap">${[1,2,3,4,5].map(x=>`<button class="btn ${n===x?'':'sec'}" style="width:auto;min-width:54px;font-size:20px;padding:10px 0;margin:0" onclick="EMB.n=${x};reopen(htmlEmb())">${x}</button>`).join('')}
   <button class="btn ${n>5?'':'sec'}" style="width:auto;min-width:54px;font-size:16px;padding:10px 8px;margin:0" onclick="EMB.n=Math.max(6,n6());reopen(htmlEmb())">${n>5?n:'6+'}</button></div>`;
   if(n>5)h+=`<div class="row" style="gap:8px;margin-top:6px"><button class="btn sm sec" style="width:auto" onclick="EMB.n=Math.max(6,EMB.n-1);reopen(htmlEmb())">−</button><button class="btn sm sec" style="width:auto" onclick="EMB.n++;reopen(htmlEmb())">+</button></div>`;
   if(!n)return h+`<div class="hint" style="margin-top:10px">Toque no número e as etiquetas aparecem prontas para imprimir.</div>`;
   if(!k.sacos.length)return h+`<div class="hint" style="margin-top:12px">Para montar as etiquetas falta preencher os encaixes do risco.</div><button class="btn" onclick="fCorte('${EMB.id}')">Preencher o risco</button>`;
   const S=k.sacos;
-  h+=`<div class="st" style="margin-top:14px"><span class="k">${n} pack${n>1?'s':''} por saco</span><b>${S.length} saco${S.length>1?'s':''} · ${S.length} etiqueta${S.length>1?'s':''}</b></div>
+  h+=`<div class="st" style="margin-top:14px"><span class="k">${n} pack${n>1?'s':''} por volume</span><b>${S.length} volume${S.length>1?'s':''} · ${S.length} etiqueta${S.length>1?'s':''}</b></div>
   <button class="btn" style="margin-top:10px" onclick="embImprime()">🖨 Imprimir ${S.length} etiqueta${S.length>1?'s':''} (10x15)</button>
-  ${k.folhas?'':'<div class="hint" style="margin-top:8px">As folhas e as peças saem em branco na etiqueta. Elas são lançadas na contagem dos papagaios, a última etapa.</div>'}<table style="margin-top:8px"><tr><th>Saco</th><th>Tam.</th><th>Packs</th><th>Peças</th></tr>${S.map(s=>`<tr><td>${s.n}</td><td>${esc(s.tam)}${s.ret?' <span class="pill">retalho</span>':''}</td><td>${s.packs}</td><td>${s.folhas?n0(s.pecas):'—'}</td></tr>`).join('')}</table>
+  ${k.folhas?'':'<div class="hint" style="margin-top:8px">As folhas e as peças saem em branco na etiqueta. Elas são lançadas na contagem dos papagaios, a última etapa.</div>'}<table style="margin-top:8px"><tr><th>Volume</th><th>Tam.</th><th>Packs</th><th>Peças</th></tr>${S.map(s=>`<tr><td>${s.n}</td><td>${esc(s.tam)}${s.ret?' <span class="pill">retalho</span>':''}</td><td>${s.packs}</td><td>${s.folhas?n0(s.pecas):'—'}</td></tr>`).join('')}</table>
   <button class="btn sec" onclick="salvaEmb()">Finalizar embalagem</button>`;
   return h}
 function n6(){return EMB.n>5?EMB.n:6}
 function embGrava(){const k=embCalc();acao('set',{tab:'cortes',id:EMB.id,campo:'packs',valor:{n:EMB.n,vol:k.sacos.length}},false)}
 function embImprime(){embGrava();etiquetas(EMB.id,EMB.n)}
-function salvaEmb(){const E=EMB,c=corteDe(E.id);if(!E.n)return toast('Escolha quantos packs cabem num saco');embGrava();
-  if(!etSt(c,'embalagem').ok)acao('push',{tab:'cortes',id:E.id,campo:'log',item:{id:uid(),e:'embalagem',t:'f',em:new Date().toISOString(),por:D.user.nome}},false);close_()}
+function salvaEmb(){const E=EMB,c=corteDe(E.id);if(!E.n)return toast('Escolha quantos packs cabem num volume');embGrava();
+  if(!etSt(c,'embalagem').ok)acao('push',{tab:'cortes',id:E.id,campo:'log',item:{id:uid(),e:'embalagem',t:'f',em:new Date().toISOString(),por:D.user.nome}},false);close_();setTimeout(()=>detCorte(E.id),60)}
 async function excluiCorte(id){const c=corteDe(id);if(!await pergunta(`Excluir o corte ${c.cod}? Isso não tem volta.`))return;acao('del',{tab:'cortes',id})}
 
 /* ============ FOTOS ============ */
@@ -700,7 +702,7 @@ function htmlForm(){const F=FORM,adm=ADM(),k=calc(Object.assign({},F,{enc:pick(F
 function addTam(v){v=String(v||'').trim().toUpperCase();FORM._addT=0;if(v&&!FORM._tams.includes(v))FORM._tams.push(v);reopen(htmlForm())}
 function pick(o){const r={};FORM._tams.forEach(t=>{if(+o[t])r[t]=+o[t]});return r}
 function stepper(kind,key,campo){const get=()=>kind==='cor'?FORM.cores[key][campo]:(FORM[kind][key]||0);const ref=kind==='cor'?`FORM.cores[${key}].${campo}`:`FORM.${kind}['${key}']`;
-  return`<div class="step"><button onclick="${ref}=Math.max(0,(+${ref}||0)-1);reopen(htmlForm())">−</button><input inputmode="numeric" value="${get()||0}" onchange="${ref}=num(this.value);reopen(htmlForm())"><button onclick="${ref}=(+${ref}||0)+1;reopen(htmlForm())">+</button></div>`}
+  return`<div class="step"><button onclick="${ref}=Math.max(0,(+${ref}||0)-1);reopen(htmlForm())">−</button><input inputmode="numeric" value="${get()||0}" onchange="${ref}=num(this.value);reLater(()=>reopen(htmlForm()))"><button onclick="${ref}=(+${ref}||0)+1;reopen(htmlForm())">+</button></div>`}
 function coresDoCli(id){const s=[];(D.cortes||[]).filter(c=>c.cli===id).forEach(c=>(c.cores||[]).forEach(x=>{if(!s.includes(x.cor))s.push(x.cor)}));return s}
 function abrePick(){const hab=coresDoCli(FORM.cli);FORM._pick={sel:[],todas:!hab.length};reopen(htmlForm())}
 function htmlPick(){const P=FORM._pick,hab=coresDoCli(FORM.cli),usadas=FORM.cores.map(x=>x.cor);
@@ -748,18 +750,18 @@ function parseRisco(t){const o={},T=t.replace(/\r/g,'');const f=re=>{const m=T.m
 let FOL=null;
 function fFolhas(id,cont){const c=corteDe(id);if(!c)return;FOL={id,cont:!!cont,cores:JSON.parse(JSON.stringify(c.cores||[]))};open_(htmlFolhas())}
 function stFol(i,campo){const v=FOL.cores[i][campo]||0,r=`FOL.cores[${i}].${campo}`;
-  return`<div class="step"><button onclick="${r}=Math.max(0,(+${r}||0)-1);reopen(htmlFolhas())">−</button><input inputmode="numeric" value="${v}" onchange="${r}=num(this.value);reopen(htmlFolhas())"><button onclick="${r}=(+${r}||0)+1;reopen(htmlFolhas())">+</button></div>`}
+  return`<div class="step"><button onclick="${r}=Math.max(0,(+${r}||0)-1);reopen(htmlFolhas())">−</button><input inputmode="numeric" value="${v}" onchange="${r}=num(this.value);reLater(()=>reopen(htmlFolhas()))"><button onclick="${r}=(+${r}||0)+1;reopen(htmlFolhas())">+</button></div>`}
 function htmlFolhas(){const c=corteDe(FOL.id),k=calc(Object.assign({},c,{cores:FOL.cores}));
-  return`<h2>${FOL.cont?'Contagem dos papagaios':'Folhas por cor'}</h2><div class="mut">${esc(c.cod)} · ${esc(c.modelo)} · risco ${k.encT} pç/folha${k.retT?' · retalho '+k.retT+' pç/folha':''}</div>
+  return`<h2>${FOL.cont?'Contagem de papagaio':'Folhas por cor'}</h2><div class="mut">${esc(c.cod)} · ${esc(c.modelo)} · risco ${k.encT} pç/folha${k.retT?' · retalho '+k.retT+' pç/folha':''}</div>
   <label>Folhas do risco principal</label>
-  ${FOL.cores.map((x,i)=>`<div class="lin"><span class="nm">${dot(x.cor)}<b>${esc(x.cor)}</b><span class="mut" style="font-size:12px">${x.rolos} rolos</span></span>${stFol(i,'folhas')}</div>`).join('')}
+  ${FOL.cores.map((x,i)=>`<div class="lin"><span class="nm">${dot(x.cor)}<b>${esc(x.cor)}</b><span class="mut" style="font-size:12px">${x.rolos} rolo${+x.rolos==1?'':'s'}</span></span>${stFol(i,'folhas')}</div>`).join('')}
   ${k.retT?`<label>Folhas do retalho${c.retComp?' ('+n1(c.retComp)+' m)':''}</label>${FOL.cores.map((x,i)=>`<div class="lin"><span class="nm">${dot(x.cor)}<b>${esc(x.cor)}</b></span>${stFol(i,'fret')}</div>`).join('')}`:''}
   <div class="card" style="margin-top:10px"><div class="row sp"><span class="k">Peças</span><b class="big acc">${n0(k.total)}</b></div>
   ${k.T.map(t=>`<div class="row sp"><span>${esc(t)}</span><b>${n0(k.porT[t])}</b></div>`).join('')}
   ${k.retT?`<div class="hint">Principal ${n0(k.folhas)} folhas × ${k.encT} = ${n0(k.folhas*k.encT)} · Retalho ${n0(k.fret)} × ${k.retT} = ${n0(k.retalho)}</div>`:''}</div>
   <button class="btn" onclick="salvaFol()">${FOL.cont?'Finalizar contagem':'Salvar folhas'}</button>`}
 function salvaFol(){const F=FOL,c=corteDe(F.id);acao('set',{tab:'cortes',id:F.id,campo:'cores',valor:F.cores},false);
-  if(F.cont&&!etSt(c,'contagem').ok)acao('push',{tab:'cortes',id:F.id,campo:'log',item:{id:uid(),e:'contagem',t:'f',em:new Date().toISOString(),por:D.user.nome}},false);close_()}
+  if(F.cont&&!etSt(c,'contagem').ok)acao('push',{tab:'cortes',id:F.id,campo:'log',item:{id:uid(),e:'contagem',t:'f',em:new Date().toISOString(),por:D.user.nome}},false);close_();setTimeout(()=>detCorte(F.id),60)}
 let OC=null;
 function fOcorr(id){OC={id,desc:'',fotos:[]};open_(htmlOc())}
 function htmlOc(){return`<h2>Ocorrência no tecido</h2><div class="mut">Sujeira, estria, mancha… O corte fica parado até o cliente autorizar.</div>
@@ -1222,7 +1224,7 @@ function vFilaCorte(){const P=previsoes(),and=ordFila(D.cortes.filter(emAnd)),fi
   return h}
 function naoPago(c){if(!c.compra)return false;const v=tecCompra(c.compra);return !!v&&!v.pago}
 function itemFila(c,P,n,adm,prim,ult){const k=calc(c),cl=cliDe(c.cli),s=status(c);
-  return`<div class="item" onclick="detCorte('${c.id}')"><div class="row sp"><div class="row" style="gap:10px;min-width:0">${n?`<b class="mid acc" style="width:26px">${n}º</b>`:''}<div style="min-width:0"><b>${esc(c.cod)} · ${esc(cl.nome)}</b>${naoPago(c)?` <span class="pill warn">${livreHoje()?'Falta pagar':'Não autorizado'}</span>`:''}<div class="mut" style="font-size:13px">${esc(c.modelo||'')} · ${n0(k.rolos)} rolos · ${n?'previsão':'termina'} <b style="color:var(--ink)">${P[c.id]?dsem(P[c.id]):'—'}</b></div></div></div>
+  return`<div class="item" onclick="detCorte('${c.id}')"><div class="row sp"><div class="row" style="gap:10px;min-width:0">${n?`<b class="mid acc" style="width:26px">${n}º</b>`:''}<div style="min-width:0"><b>${esc(c.cod)} · ${esc(cl.nome)}</b>${naoPago(c)?` <span class="pill warn">${livreHoje()?'Falta pagar':'Não autorizado'}</span>`:''}<div class="mut" style="font-size:13px">${esc(c.modelo||'')} · ${n0(k.rolos)} rolo${k.rolos==1?'':'s'} · ${n?'previsão':'termina'} <b style="color:var(--ink)">${P[c.id]?dsem(P[c.id]):'—'}</b></div></div></div>
   ${n?`<div class="row" style="gap:4px;flex:none"><button class="btn sm sec" style="padding:6px 10px" ${prim?'disabled':''} onclick="event.stopPropagation();moveFila('${c.id}',-1)">▲</button><button class="btn sm sec" style="padding:6px 10px" ${ult?'disabled':''} onclick="event.stopPropagation();moveFila('${c.id}',1)">▼</button></div>`:`<span class="pill ${s.k}">${esc(s.t)}</span>`}</div></div>`}
 function moveFila(id,dir){const L=ordFila(D.cortes.filter(naFila)),i=L.findIndex(c=>c.id===id),j=i+dir;if(i<0||j<0||j>=L.length)return;
   [L[i],L[j]]=[L[j],L[i]];L.forEach((c,x)=>{if(c.fila!==x+1)acao('set',{tab:'cortes',id:c.id,campo:'fila',valor:x+1},false)})}
