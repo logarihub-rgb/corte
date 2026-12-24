@@ -601,9 +601,8 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
     else if(p){if(p.e==='corte'&&p.t==='f'&&!etSt(c,'contagem').ok)h+=`<button class="btn" style="margin-top:12px" onclick="marca('${id}','contagem','i')">Contar papagaios</button><button class="btn sec" onclick="marca('${id}','corte','f')">Finalizar corte</button>`;
       else h+=`<button class="btn" style="margin-top:12px" onclick="marca('${id}','${p.e}','${p.t}')">${esc(rotEt(p.e,p.t))}</button>`;
       if(p.e==='infesto'&&p.t==='i'&&(c.cores||[]).some(x=>+x.rolos>0))h+=`<button class="btn sec" onclick="fichaInfesto('${id}')">🖨 Ordem do infesto</button>`}
-    /* corte pronto: primeiro cobrar (ou mandar o PDF, se já pagou), depois pagamento e retirada */
-    else if(adm&&!k.interno&&k.saldo>0.01)h+=`<button class="btn" style="margin-top:12px" onclick="cobrar('${id}')">📲 Cobrar ${pn1} no WhatsApp com o PDF</button><button class="btn sec" onclick="fPag('${id}')">Registrar pagamento</button><button class="btn sec" onclick="enviaPDF('${id}')">Enviar só o PDF</button><button class="btn sec" onclick="retirar('${id}')">Marcar como retirado</button>`;
-    else h+=`<button class="btn" style="margin-top:12px" onclick="enviaPDF('${id}')">📄 Enviar PDF para ${pn1}</button><button class="btn sec" onclick="retirar('${id}')">Marcar como retirado</button>`}
+    /* corte pronto: um botão só, mandar o PDF (o cliente paga depois de receber; se falta pagar, a mensagem já leva o valor) */
+    else h+=`<button class="btn" style="margin-top:12px" onclick="enviaPDF('${id}',${adm&&!k.interno&&k.saldo>0.01?1:0})">📄 Enviar PDF para ${pn1}</button>`}
   // tecido e peças
   let tp='';
   if(k.cores.length)tp+=`<table><tr><th>Cor</th><th>Rolos</th><th>Folhas</th>${k.retT?'<th>Ret.</th>':''}${k.T.map(t=>`<th>${esc(t)}</th>`).join('')}<th>Total</th></tr>
@@ -658,7 +657,7 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
   let m=`<button class="btn sec" onclick="enviaPDF('${id}')">📄 Enviar PDF para ${pn1}</button>`;
   if(!c.retirado&&!ehSocio(c))m+=`<button class="btn sec" onclick="avisaCli('${id}')">📲 Mandar link de acompanhamento</button>`;
   if(!c.retirado&&!k.retT&&etSt(c,'infesto').ok)m+=`<button class="btn sec" onclick="etqRetalho('${id}')">🖨 Etiqueta de retalho (pontas)</button>`;
-  if(p||c.retirado)m+=`<button class="btn sec" onclick="retirar('${id}')">${c.retirado?'Desfazer retirada':'Marcar como retirado'}</button>`;
+  m+=`<button class="btn sec" onclick="retirar('${id}')">${c.retirado?'Desfazer retirada':'Marcar como retirado'}</button>`;
   m+=`<button class="btn sec" onclick="fCorte('${id}')">Editar corte</button>${adm?`<button class="btn bad" onclick="excluiCorte('${id}')">Excluir corte</button>`:''}`;
   h+=sec('cl','Cliente e mais opções','',m);
   return h}
