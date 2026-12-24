@@ -477,13 +477,22 @@ function juntaFilas(nome){try{const C=lstContas(),ks=[];for(let i=0;i<localStora
   if(n)salvaFila();if(!n||getStore('cor_fila_'+PIN))apagar.forEach(k=>store(k))}catch(e){}}
 async function processaFila(){if(ENV||!FILA.length)return;ENV=true;sync(true);let falhou=false;
   while(FILA.length){const it=FILA[0];let r;try{r=await call(it.a,Object.assign({},it.p,{_id:it.id}),true)}catch(e){if(/Sem conexão|PIN|ocupado|Muitas tentativas|Erro interno|timeout|Service/i.test(e.message)){if(!/Sem conexão/.test(e.message))toast('Não enviou agora: '+e.message+' · fica salvo no celular');break}r={ok:false,erro:e.message}}
-    FILA.shift();salvaFila();if(!r.ok){falhou=true;toast('Não salvou: '+r.erro)}else aplicaRaw(it)}
-  ENV=false;sync(FILA.length>0);if(!FILA.length){if(RAW){store(CK(),JSON.stringify(RAW));store('cor_v_'+PIN)}clearTimeout(AGS);if(falhou){carregar();return}AGS=setTimeout(()=>{if(!FILA.length&&!ENV)carregar()},20000)}}
+    const th=ehThaty(it);FILA.shift();salvaFila();if(!r.ok){falhou=true;toast('Não salvou: '+r.erro)}else{aplicaRaw(it);if(th)TH_SUJO=1}}
+  ENV=false;sync(FILA.length>0);if(!FILA.length&&TH_SUJO)levaThaty();if(!FILA.length){if(RAW){store(CK(),JSON.stringify(RAW));store('cor_v_'+PIN)}clearTimeout(AGS);if(falhou){carregar();return}AGS=setTimeout(()=>{if(!FILA.length&&!ENV)carregar()},20000)}}
 // o servidor já gravou: aplica o mesmo lançamento nos dados do celular (mesmas regras do servidor), sem baixar tudo de novo
 function aplicaRaw(it){if(!RAW)return;try{let db=RAW;if(it.p&&it.p.tab==='cortes'&&!RAW.cortes.some(c=>c.id===(it.p.rec?it.p.rec.id:it.p.id))&&it.a!=='put'){const ar=arqLocal();if(ar&&ar.L&&ar.L.some(c=>c.id===it.p.id)){opera({cortes:ar.L},it.a,it.p);store(AK(),JSON.stringify(ar));return}}opera(db,it.a,it.p)}catch(e){}}
 window.addEventListener('online',()=>{if(FILA.length)processaFila();else if(D)carregar()});
 function acao(a,p,fechar=true){const it={id:uid(),a,p};FILA.push(it);salvaFila();if(fechar)close_();monta();render();if(SHEETFN)SHEETFN();
   toast(navigator.onLine?'Salvo':'Salvo no celular · envia quando tiver sinal');processaFila()}
+/* 24/12/2026: corte da Thaty finalizado, folhas corrigidas ou pagamento lançado aqui vai sozinho para o app de produção dela.
+   Abre o app dela escondido (mesmo endereço, login que já está neste celular), que faz a conferência e avisa quando terminou */
+let TH_SUJO=0,TH_FR=null,TH_T=0;
+function ehThaty(it){const p=it.p||{};if(DEMO||p.tab!=='cortes'||!D)return false;const c=(D.cortes||[]).find(x=>x.id===(p.rec?p.rec.id:p.id));if(!c||!/tha|tati|taty/i.test(cliDe(c.cli).nome||''))return false;
+  if(p.campo==='pags')return true;return etSt(c,'corte').ok&&(it.a==='put'||p.campo==='cores'||(p.campo==='log'&&p.item&&p.item.e==='corte'))}
+function levaThaty(){if(TH_FR||!ADM()||!getStore('pt_pin'))return;TH_SUJO=0;const f=document.createElement('iframe');TH_FR=f;f.title='';f.setAttribute('aria-hidden','true');f.tabIndex=-1;
+  f.style.cssText='position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;pointer-events:none';f.src='../producao-thaty/novo.html?sync=1';document.body.appendChild(f);TH_T=setTimeout(()=>fimThaty(false),120000)}
+function fimThaty(ok){if(!TH_FR)return;clearTimeout(TH_T);TH_FR.remove();TH_FR=null;if(ok)toast('App da Thaty atualizado ✓');if(TH_SUJO&&!FILA.length)levaThaty()}
+window.addEventListener('message',e=>{if(e.origin===location.origin&&TH_FR&&e.source===TH_FR.contentWindow&&e.data&&e.data.t==='thaty-sync')fimThaty(!!e.data.ok)});
 function vFila(){if(!FILA.length)return'';return`<div class="fila"><span>${FILA.length} lançamento${FILA.length>1?'s':''} ${navigator.onLine?'sendo enviado…':'aguardando sinal (já está salvo no celular)'}</span>${navigator.onLine?`<button onclick="processaFila()">Enviar</button>`:''}</div>`}
 
 /* ============ NAVEGAÇÃO ============ */
