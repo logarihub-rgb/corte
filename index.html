@@ -485,16 +485,16 @@ function acao(a,p,fechar=true){const it={id:uid(),a,p};FILA.push(it);salvaFila()
 function vFila(){if(!FILA.length)return'';return`<div class="fila"><span>${FILA.length} lançamento${FILA.length>1?'s':''} ${navigator.onLine?'sendo enviado…':'aguardando sinal (já está salvo no celular)'}</span>${navigator.onLine?`<button onclick="processaFila()">Enviar</button>`:''}</div>`}
 
 /* ============ NAVEGAÇÃO ============ */
-const IC={fila:'<svg viewBox="0 0 24 24"><path d="M4 6h12M4 12h16M4 18h9"/><circle cx="20" cy="6" r="1.5"/><circle cx="17" cy="18" r="1.5"/></svg>',hoje:'<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',mais:'<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
+const IC={financeiro:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',fila:'<svg viewBox="0 0 24 24"><path d="M4 6h12M4 12h16M4 18h9"/><circle cx="20" cy="6" r="1.5"/><circle cx="17" cy="18" r="1.5"/></svg>',hoje:'<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',mais:'<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
  cortes:'<svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M8.1 15.9 20 4"/></svg>',
  clientes:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.6 5.2"/></svg>',
  links:'<svg viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>',caixa:'<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/></svg>'};
 function ir(t,v){if(!v&&t!==TAB)DE[t]=TAB;TAB=t;history.pushState({t},'');render();scrollTo(0,0)}
 window.addEventListener('popstate',e=>{if($('.sheet')){close_(true);history.pushState({t:TAB},'');return}TAB=(e.state&&e.state.t)||'hoje';render()});
 function render(){if(!D)return;
-  const tabs=[['hoje','Início'],['fila','Fila'],['cortes','Cortes'],['clientes','Clientes'],['mais','Mais']];
+  const tabs=[['hoje','Início'],['fila','Fila'],['cortes','Cortes'],['clientes','Clientes'],ADM()&&['financeiro','Financeiro'],['mais','Mais']].filter(Boolean);
   const aba=ABAS.includes(TAB)?TAB:ABAS.includes(DE[TAB])?DE[TAB]:(LGNAV[TAB]||TAB);$('#nav').innerHTML=tabs.map(([k,n])=>`<button class="${aba===k?'on':''}" onclick="ir('${k}')">${IC[k]}${n}</button>`).join('');
-  const V={avisos:vAvisos,assist:vAssist,fila:vFilaCorte,hoje:vHoje,cortes:vCortes,clientes:vClientes,caixa:vCaixa,socios:vSocios,links:vLinks,mais:vMaisC,config:vConfigC,registro:vRegistro}[TAB]||vHoje;
+  const V={avisos:vAvisos,assist:vAssist,fila:vFilaCorte,hoje:vHoje,cortes:vCortes,clientes:vClientes,caixa:vCaixa,financeiro:vFinanceiro,socios:vFinanceiro,links:vLinks,mais:vMaisC,config:vConfigC,registro:vRegistro}[TAB]||vHoje;
   $('#main').innerHTML=(DEMO?'<div class="demo">Modo demonstração — os dados ficam só neste aparelho. PINs: 1234 (Manuel), 5678 (sócio), 1111 (equipe).</div>':'')+vFila()+crumb()+V();
   const fab={fila:['+ Corte','fCorte()'],hoje:['+ Corte','fCorte()'],cortes:['+ Corte','fCorte()'],clientes:['+ Cliente','fCliente()'],caixa:['+ Despesa','fEquipe()']}[TAB];
   const tf=!!(fab&&(ADM()||fab[1]==='fCorte()'));$('#fabw').innerHTML=tf?`<button class="lg-fab" type="button" aria-label="${fab[0]}" onclick="${fab[1]}"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><small>${fab[0].replace('+ ','')}</small></button>`:'';document.body.classList.toggle('lg-tem-fab',tf)}
@@ -1015,42 +1015,18 @@ function vCaixa(){const[a,b]=faixa(),inR=d=>d&&d>=a&&d<=b,cfg=D.config;
   const titulo=CX.m==='dia'?dbrY(a):CX.m==='semana'?dbr(a)+' a '+dbr(b):['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'][+a.slice(5,7)-1]+' '+a.slice(0,4);
   const dias={};pags.forEach(p=>{(dias[p.data]=dias[p.data]||{r:0,d:0}).r+=+p.valor||0});des.forEach(x=>{(dias[x.data]=dias[x.data]||{r:0,d:0}).d+=+x.valor||0});
   const ar=D.cortes.map(c=>({c,k:calc(c)})).filter(x=>x.k.saldo>0.01&&x.k.valor>0).sort((p,q)=>(p.c.data||'').localeCompare(q.c.data||''));
-  return`<div class="chips" aria-label="Ir para">${[['cx-fech','Fechamento'],['cx-rec','A receber'],['cx-pag','Recebimentos'],['cx-desp','Despesas'],['cx-aj','Ajustes do corte']].map(([i,n])=>`<button onclick="irA('caixa','${i}')">${n} ↓</button>`).join('')}</div>
+  return`<div class="chips" aria-label="Ir para">${[['cx-rec','A receber'],['cx-pag','Recebimentos'],['cx-desp','Despesas'],['cx-aj','Ajustes do corte']].map(([i,n])=>`<button onclick="irA('caixa','${i}')">${n} ↓</button>`).join('')}</div>
   <div class="chips">${[['dia','Dia'],['semana','Semana'],['mes','Mês']].map(([k,n])=>`<button class="${CX.m===k?'on':''}" onclick="CX.m='${k}';render()">${n}</button>`).join('')}</div>
   <div class="row sp" style="margin-bottom:10px"><button class="btn sm sec" onclick="anda(-1)">‹</button><b class="mid">${titulo}</b><button class="btn sm sec" onclick="anda(1)">›</button></div>
   <div class="card"><div class="k">Resultado (recebido − despesas)</div><div class="big" style="color:${res<0?'var(--bad)':'var(--acc)'}">${brl(res)}</div>
    <div class="grid2" style="margin-top:10px"><div><div class="k">Manuel</div><b class="mid">${brl(res/2)}</b></div><div><div class="k">${esc(cfg.socio||'Sócio')}</div><b class="mid">${brl(res/2)}</b></div></div></div>
-  ${(()=>{if(!des.length&&!fat.length)return'';
-    /* fechamento justo: as despesas viram custo por peça; o corte de cada sócio é pago a preço de custo
-       (não dá lucro a ninguém) e o lucro dos clientes é meio a meio */
-    const dono=c=>{const n=nrm2((cliDe(c.cli)||{}).nome);return n==='logari'?'m':n==='sandy'?'s':''};
-    const pc={c:0,m:0,s:0};let F=0;fat.forEach((c,i)=>{const k=kf[i],d=dono(c);pc[d||'c']+=k.total||0;if(!d)F+=k.valor||0});
-    const P=pc.c+pc.m+pc.s,cpp=P?dsp/P:0,cC=pc.c*cpp,L=F-cC,parM=pc.m*cpp+cC/2,parS=pc.s*cpp+cC/2;
-    const pm=des.filter(x=>x.pagou==='m').reduce((s,x)=>s+(+x.valor||0),0),ps=des.filter(x=>x.pagou==='s').reduce((s,x)=>s+(+x.valor||0),0),sq=dsp-pm-ps,dif=pm-parM,nS=esc(cfg.socio||'Sócio');
-    const ln=(a,b,f)=>`<div class="lin" style="cursor:default${f?';font-weight:700':''}"><span>${a}</span><b>${b}</b></div>`;
-    return`<div class="card" id="cx-fech"><div class="k">Fechamento do período</div>
-     ${ln('Despesas do período',brl(dsp))}
-     ${ln(`Peças cortadas · clientes ${n0(pc.c)} · Manuel ${n0(pc.m)} · ${nS} ${n0(pc.s)}`,n0(P))}
-     ${ln('Custo por peça (despesas ÷ peças)',P?'R$ '+cpp.toLocaleString('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3}):'—')}
-     <div class="k" style="margin-top:12px">Lucro dos clientes (meio a meio)</div>
-     ${ln('Faturado dos clientes',brl(F))}${ln('− custo das peças dos clientes',brl(cC))}${ln('Lucro',brl(L),1)}
-     <div class="grid2" style="margin-top:6px"><div><div class="k">Manuel</div><b class="mid">${brl(L/2)}</b></div><div><div class="k">${nS}</div><b class="mid">${brl(L/2)}</b></div></div>
-     <div class="k" style="margin-top:12px">Quanto cada um paga das despesas</div>
-     <table style="margin-top:6px"><tr><th></th><th>Manuel</th><th>${nS}</th></tr>
-      <tr><td>Próprio corte a preço de custo</td><td>${brl(pc.m*cpp)}</td><td>${brl(pc.s*cpp)}</td></tr>
-      <tr><td>Metade do custo dos clientes</td><td>${brl(cC/2)}</td><td>${brl(cC/2)}</td></tr>
-      <tr class="tot"><td>Parte de cada um</td><td>${brl(parM)}</td><td>${brl(parS)}</td></tr>
-      <tr><td>Já pagou no período</td><td>${brl(pm)}</td><td>${brl(ps)}</td></tr></table>
-     <div style="margin-top:10px;font-weight:700;color:var(--acc)">${sq>0.01?'Marque quem pagou todas as despesas para fechar o acerto':Math.abs(dif)<0.01?'Está tudo acertado':dif>0?`${nS} deve ${brl(dif)} para Manuel`:`Manuel deve ${brl(-dif)} para ${nS}`}</div>
-     ${sq>0.01?`<div class="hint" style="margin-top:6px">${brl(sq)} em despesas ainda sem quem pagou. Toque na despesa para marcar.</div>`:''}
-     <div class="hint" style="margin-top:6px">Cortes da LOGARI contam como do Manuel e os da Sandy como dela. Use o filtro Mês para o fechamento mensal.</div></div>`})()}
+  <button class="btn sec" style="margin-bottom:10px" onclick="ir('financeiro')">📊 Financeiro do mês (custo da peça e acerto dos sócios) ›</button>
   <div class="grid3"><div class="st"><span class="k">Recebido</span><b style="font-size:16px">${brl(rec)}</b></div><div class="st"><span class="k">Despesas</span><b style="font-size:16px">${brl(dsp)}</b></div><div class="st"><span class="k">Cortado</span><b style="font-size:16px">${n0(kf.reduce((s,k)=>s+k.total,0))} pç</b></div></div>
   <div class="hint" style="margin:6px 0 10px">Faturado no período (cortes feitos): ${brl(kf.filter(k=>!k.interno).reduce((s,k)=>s+k.valor,0))}${vi?`<br>Cortes da LOGARI e da Sandy: seriam ${brl(vi)} (só referência, não entra no a receber)`:''}</div>
   ${CX.m!=='dia'&&Object.keys(dias).length?(()=>{const ds=[];for(let d=a;d<=b&&ds.length<62;d=dstr(new Date(new Date(d+'T12:00').getTime()+864e5)))ds.push(d);return`<div class="card"><div class="row sp"><span class="k">Recebido por dia</span><span class="mut" style="font-size:11.5px">toque numa barra</span></div>${lgBarras(ds.map(d=>Math.round((dias[d]||{r:0}).r)),{lab:i=>CX.m==='semana'?DSF[new Date(ds[i]+'T12:00').getDay()]:dbr(ds[i]).slice(0,5),tit:i=>dbr(ds[i])+(dias[ds[i]]&&dias[ds[i]].d?' · despesas '+brl(dias[ds[i]].d):''),fmt:v=>brl(v),fmtCurto:v=>v>=1000?(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+'k':n0(v),fd:i=>!util(new Date(ds[i]+'T12:00'))})}<details class="lgdet"><summary>Ver dia a dia ›</summary><table><tr><th>Dia</th><th>Recebido</th><th>Despesas</th><th>Resultado</th></tr>${Object.keys(dias).sort().map(d=>`<tr onclick="CX.m='dia';CX.ref='${d}';render()"><td>${dbr(d)}</td><td>${brl(dias[d].r)}</td><td>${brl(dias[d].d)}</td><td><b>${brl(dias[d].r-dias[d].d)}</b></td></tr>`).join('')}</table></details></div>`})():''}
   <div class="grid2"><button class="btn" onclick="fEquipe()">Equipe do dia</button><button class="btn sec" onclick="fDespesa()">Outra despesa</button></div>
   <div class="k" id="cx-pag" style="margin:16px 0 6px">Recebimentos</div>${pags.length?pags.sort((p,q)=>q.data.localeCompare(p.data)).map(p=>`<div class="lin" onclick="detCorte('${p.cid}')"><span>${dbr(p.data)} · ${esc(p.cod)} · ${esc(p.cli)} <span class="mut">${esc(p.forma||'')}</span></span><b>${brl(p.valor)}</b></div>`).join(''):'<div class="mut">Nenhum</div>'}
   <div class="k" id="cx-desp" style="margin:16px 0 6px">Despesas</div>${des.length?des.sort((p,q)=>q.data.localeCompare(p.data)).map(x=>`<div class="lin" onclick="fDespesa('${x.id}')"><span>${dbr(x.data)} · ${ehEq(x)&&x.desc?esc(x.desc):esc(x.tipo)+(x.desc?' · '+esc(x.desc):'')} <span class="pill ${x.pagou?'':'warn'}">${x.pagou?'pagou '+esc(nmPag(x.pagou)):'quem pagou?'}</span></span><span class="row"><b>${brl(x.valor)}</b><button class="x" onclick="event.stopPropagation();(async()=>{if(await pergunta('Apagar despesa?'))acao('del',{tab:'despesas',id:'${x.id}'},false)})()">×</button></span></div>`).join(''):'<div class="mut">Nenhuma</div>'}
-  <button class="btn sec" style="margin-top:12px" onclick="ir('socios')">🤝 Investimentos dos sócios ›</button>
   <div class="k" id="cx-rec" style="margin:16px 0 6px">A receber (todos os cortes)</div>${ar.length?ar.map(x=>`<div class="lin" onclick="detCorte('${x.c.id}')"><span>${esc(x.c.cod)} · ${esc(cliDe(x.c.cli).nome)} <span class="pill ${x.c.retirado?'bad':'pe'}">${x.c.retirado?'retirado':status(x.c).t}</span></span><b>${brl(x.k.saldo)}</b></div>`).join(''):'<div class="mut">Tudo recebido</div>'}
   <h3 id="cx-aj" style="margin:22px 0 6px;font:700 13px var(--serif);color:var(--acc);letter-spacing:1px">AJUSTES DO CORTE</h3>
   <div class="card"><div class="grid2">  <div><label style="margin-top:0">Preço padrão/pç</label><input inputmode="decimal" value="${m2(cfg.preco??0.4)}" onchange="acao('cfg',{k:'preco',v:num(this.value)},false)"></div>
@@ -1097,6 +1073,54 @@ function fDespesa(id){const x=id?(D.despesas||[]).find(y=>y.id===id):null;if(x&&
   <button class="btn" onclick="salvaDesp()">Salvar</button>`)}
 function salvaDesp(){const v=num($('#dv').value);if(!(v>0))return toast('Valor');const pg=pagLe('dpg');if(!pg)return toast('Diga quem pagou');acao('put',{tab:'despesas',rec:{id:DSP||uid(),data:$('#dda').value||hoje(),tipo:$('#dt').value,desc:$('#dd').value.trim(),valor:v,pagou:pg}})}
 
+
+
+/* ============ FINANCEIRO (sócios, fechado 1 vez por mês): custo da peça, custo por corte, acerto, investimentos ============ */
+const fnDia=()=>{const v=+((D&&D.config)||{}).diaFech||0;return v>=1&&v<=28?v:0};
+/* o período leva o nome do mês em que fecha: com dia 5, "Janeiro" vai de 06/12 a 05/01 */
+function fnFaixa(){const[y,m]=FN.ref.split('-').map(Number),d=fnDia();if(!d)return[dstr(new Date(y,m-1,1)),dstr(new Date(y,m,0))];return[dstr(new Date(y,m-2,d+1)),dstr(new Date(y,m-1,d))]}
+let FN={ref:hoje().slice(0,7),ini:0};
+function fnAnda(n){const[y,m]=FN.ref.split('-').map(Number);const d=new Date(y,m-1+n,1);FN.ref=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render()}
+const r3=v=>'R$ '+(+v||0).toLocaleString('pt-BR',{minimumFractionDigits:3,maximumFractionDigits:3});
+function vFinanceiro(){if(!ADM())return'<div class="empty">Só os sócios veem esta tela</div>';
+  if(!FN.ini&&D){FN.ini=1;const h=hoje(),d=fnDia();if(d&&+h.slice(8,10)>d){const t=new Date(+h.slice(0,4),+h.slice(5,7),1);FN.ref=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')}}
+  const cfg=D.config||{},nS=esc(cfg.socio||'Sócio'),[pa,pb]=fnFaixa(),inM=d=>d&&d>=pa&&d<=pb,M=FN.ref,hj=hoje(),dF=fnDia();
+  const titulo=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'][+M.slice(5,7)-1]+' '+M.slice(0,4);
+  const des=(D.despesas||[]).filter(x=>inM(x.data)&&!ehInv(x)),fat=D.cortes.filter(c=>inM(c.data)),kf=fat.map(calc),dsp=des.reduce((s,x)=>s+(+x.valor||0),0);
+  const dono=c=>{const n=nrm2((cliDe(c.cli)||{}).nome);return n==='logari'?'m':n==='sandy'?'s':''};
+  const pc={c:0,m:0,s:0};let F=0;fat.forEach((c,i)=>{const k=kf[i],d=dono(c);pc[d||'c']+=k.total||0;if(!d)F+=k.valor||0});
+  const P=pc.c+pc.m+pc.s,cpp=P?dsp/P:0,cC=pc.c*cpp,L=F-cC,parM=pc.m*cpp+cC/2,parS=pc.s*cpp+cC/2;
+  const pm=des.filter(x=>x.pagou==='m').reduce((s,x)=>s+(+x.valor||0),0),ps=des.filter(x=>x.pagou==='s').reduce((s,x)=>s+(+x.valor||0),0),sq=dsp-pm-ps,dif=pm-parM;
+  const pmed=pc.c?F/pc.c:0,mg=pmed-cpp;
+  const gr={};des.forEach(x=>{const k=ehEq(x)?'Equipe do dia':(x.tipo||'Outros');gr[k]=(gr[k]||0)+(+x.valor||0)});
+  const ln=(a,b,f)=>`<div class="lin" style="cursor:default${f?';font-weight:700':''}"><span>${a}</span><b>${b}</b></div>`;
+
+  return`<h2 style="margin:4px 0 2px">Financeiro</h2><div class="mut" style="margin-bottom:10px">Só os sócios veem. A conta é fechada uma vez por mês.</div>
+  <div class="chips" aria-label="Ir para">${[['fn-custo','Custo da peça'],['fn-cortes','Por corte'],['cx-fech','Acerto'],['cx-inv','Investimentos']].map(([i,n])=>`<button onclick="irA('financeiro','${i}')">${n} ↓</button>`).join('')}</div>
+  <div class="row sp" style="margin-bottom:4px"><button class="btn sm sec" onclick="fnAnda(-1)">‹</button><div style="text-align:center"><b class="mid">${titulo}</b><div class="mut" style="font-size:12px">${dbrY(pa)} a ${dbrY(pb)}</div></div><button class="btn sm sec" onclick="fnAnda(1)">›</button></div>
+  <div class="card" style="padding:10px 12px;margin-bottom:10px;border-color:${hj===pb?'var(--acc)':'transparent'}"><b>${hj<pb?`Fecha em ${dbrY(pb)}. Até lá os números ainda mudam.`:hj===pb?'Hoje é o dia do fechamento. Confira e faça o acerto.':`Fechado em ${dbrY(pb)}.`}</b>
+   <div class="row sp" style="margin-top:8px"><span class="mut">Dia do fechamento</span><select style="width:auto" onchange="acao('cfg',{k:'diaFech',v:+this.value},false)">${[0,...Array.from({length:28},(_,i)=>i+1)].map(n=>`<option value="${n}" ${n===dF?'selected':''}>${n?'Todo dia '+n:'Último dia do mês'}</option>`).join('')}</select></div></div>
+  <div class="card" id="fn-custo"><div class="k">Preço de custo da peça</div><div class="big" style="color:var(--acc)">${P?r3(cpp):'—'}</div>
+   <div class="hint">Despesas do mês ${brl(dsp)} ÷ ${n0(P)} peças cortadas</div>
+   ${Object.keys(gr).length?`<table style="margin-top:10px"><tr><th>Despesa</th><th>No mês</th><th>Por peça</th></tr>${Object.entries(gr).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<tr><td>${esc(k)}</td><td>${brl(v)}</td><td>${P?r3(v/P):'—'}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td>${brl(dsp)}</td><td>${P?r3(cpp):'—'}</td></tr></table>`:'<div class="mut" style="margin-top:8px">Nenhuma despesa lançada neste mês</div>'}
+   ${pc.c?`<div class="grid3" style="margin-top:10px"><div class="st"><span class="k">Cobrado (média)</span><b>${r3(pmed)}</b></div><div class="st"><span class="k">Custo</span><b>${r3(cpp)}</b></div><div class="st"><span class="k">Sobra por peça</span><b style="color:${mg<0?'var(--bad)':'var(--acc)'}">${r3(mg)}</b></div></div>`:''}</div>
+  <div class="k" id="fn-cortes" style="margin:16px 0 6px">Custo de cada corte no mês</div>
+  ${fat.length?`<table><tr><th>Corte</th><th>Peças</th><th>Custo</th><th>Cobrado</th><th>Sobra</th></tr>${fat.map((c,i)=>{const k=kf[i],d=dono(c),cu=(k.total||0)*cpp;return`<tr onclick="detCorte('${c.id}')"><td>${esc(c.cod)}<br><span class="mut">${esc(cliDe(c.cli).nome)}</span></td><td>${n0(k.total)}</td><td>${brl(cu)}</td><td>${d?'sócio':brl(k.valor)}</td><td>${d?'—':`<b style="color:${k.valor-cu<0?'var(--bad)':'inherit'}">${brl(k.valor-cu)}</b>`}</td></tr>`}).join('')}</table>`:'<div class="mut">Nenhum corte neste mês</div>'}
+  <div class="card" id="cx-fech" style="margin-top:16px"><div class="k">Acerto entre os sócios</div>
+   ${ln(`Peças · clientes ${n0(pc.c)} · Manuel ${n0(pc.m)} · ${nS} ${n0(pc.s)}`,n0(P))}
+   <div class="k" style="margin-top:12px">Lucro dos clientes (meio a meio)</div>
+   ${ln('Faturado dos clientes',brl(F))}${ln('− custo das peças dos clientes',brl(cC))}${ln('Lucro',brl(L),1)}
+   <div class="grid2" style="margin-top:6px"><div><div class="k">Manuel</div><b class="mid">${brl(L/2)}</b></div><div><div class="k">${nS}</div><b class="mid">${brl(L/2)}</b></div></div>
+   <div class="k" style="margin-top:12px">Quanto cada um paga das despesas</div>
+   <table style="margin-top:6px"><tr><th></th><th>Manuel</th><th>${nS}</th></tr>
+    <tr><td>Próprio corte a preço de custo</td><td>${brl(pc.m*cpp)}</td><td>${brl(pc.s*cpp)}</td></tr>
+    <tr><td>Metade do custo dos clientes</td><td>${brl(cC/2)}</td><td>${brl(cC/2)}</td></tr>
+    <tr class="tot"><td>Parte de cada um</td><td>${brl(parM)}</td><td>${brl(parS)}</td></tr>
+    <tr><td>Já pagou no mês</td><td>${brl(pm)}</td><td>${brl(ps)}</td></tr></table>
+   <div style="margin-top:10px;font-weight:700;color:var(--acc)">${!dsp?'Nenhuma despesa no mês':sq>0.01?'Marque quem pagou todas as despesas para fechar o acerto':Math.abs(dif)<0.01?'Está tudo acertado':dif>0?`${nS} deve ${brl(dif)} para Manuel`:`Manuel deve ${brl(-dif)} para ${nS}`}</div>
+   ${sq>0.01?`<div class="hint" style="margin-top:6px">${brl(sq)} em despesas sem quem pagou. Marque no Caixa, tocando na despesa.</div>`:''}
+   <div class="hint" style="margin-top:6px">Cortes da LOGARI contam como do Manuel e os da Sandy como dela.</div></div>
+  <div style="margin-top:16px">${vInvest()}</div>`}
 
 /* ============ INVESTIMENTOS (mesa, MDF, máquinas, fiação): fora das despesas do mês, acerto meio a meio ============ */
 const ehInv=x=>x.tipo==='Investimento';let INV=null;
@@ -1566,8 +1590,8 @@ function vRegistro(){const e=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':
   fecha();return h+'</div>'}
 
 /* ===== Todas as telas: um lugar só para achar qualquer tela, cliente ou corte ===== */
-const TELA_NOME={hoje:'Início',fila:'Fila',cortes:'Cortes',clientes:'Clientes',mais:'Mais',caixa:'Caixa',links:'Links dos clientes',config:'Configurações',registro:'Registro',avisos:'Avisos',assist:'Vértice'};
-const ABAS=['hoje','fila','cortes','clientes','mais'];
+const TELA_NOME={hoje:'Início',fila:'Fila',cortes:'Cortes',clientes:'Clientes',mais:'Mais',caixa:'Caixa',financeiro:'Financeiro',links:'Links dos clientes',config:'Configurações',registro:'Registro',avisos:'Avisos',assist:'Vértice'};
+const ABAS=['hoje','fila','cortes','clientes','financeiro','mais'];
 let DE={},TQ='';
 const semAc=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function irA(t,id){ir(t);setTimeout(()=>{const e=document.getElementById(id);if(e&&e.scrollIntoView)e.scrollIntoView({block:'start'})},40)}
@@ -1589,7 +1613,8 @@ function TELAS(){const a=ADM(),at=D.cortes.filter(c=>!c.retirado);let pt=0;try{p
   a&&['Dinheiro',[['💰','Caixa','caixa',"ir('caixa')",'caixa resultado semana mes dinheiro lucro socio'],
     ['💵','A receber (quem deve)','',"irA('caixa','cx-rec')",'receber deve devendo saldo cobrar'],
     ['🧾','Recebimentos','',"irA('caixa','cx-pag')",'recebido pagamento pix pago'],
-    ['🤝','Sócios · investimentos','socios',"ir('socios')",'socios investimento mesa mdf maquina fiacao comprovante equipamento montagem'],
+    ['📊','Financeiro do mês','financeiro',"ir('financeiro')",'financeiro custo peca preco de custo margem fechamento acerto socios dre mes'],
+    ['🤝','Investimentos dos sócios','',"irA('financeiro','cx-inv')",'socios investimento mesa mdf maquina fiacao comprovante equipamento montagem'],
     ['🧮','Despesas','',"irA('caixa','cx-desp')",'despesa gasto diaria material frete'],
     ['🛠','Ajustes do corte','',"irA('caixa','cx-aj')",'ajustes capacidade rolos sabado preco pix diaria socio sair']]],
   ['App',[['🤖','Vértice','assist',"ir('assist')",'assistente perguntar conversar voz'],
@@ -1614,7 +1639,7 @@ function precisaHTML(ocs,pr){const a=ADM(),L=[];
   if(a){const ar=D.cortes.map(c=>calc(c)).filter(k=>k.saldo>0.01&&k.valor>0).reduce((s,k)=>s+k.saldo,0);if(ar>0)L.push(['#c9a24d','A receber '+brl(ar),'Quem deve dos cortes',"irA('caixa','cx-rec')"])}
   if(!L.length)return '';
   return `<div class="lg-prec"><b>Precisa de você</b>`+L.map(([c,t,d,on])=>`<button class="lg-prec-i" style="--c:${c}" onclick="${on}"><b>${esc(t)}</b><small>${esc(d)}</small></button>`).join('')+`</div>`}
-const LGNAV={socios:'mais',caixa:'mais',links:'mais',config:'mais',registro:'mais',avisos:'mais'};
+const LGNAV={socios:'financeiro',caixa:'mais',links:'mais',config:'mais',registro:'mais',avisos:'mais'};
 function vMaisC(){return vTelas();const a=ADM();return lgMaisView([[a&&['💰','Caixa',"ir('caixa')"],a&&['🔗','Links dos clientes',"ir('links')"]],[['🔔','Avisos',"ir('avisos')"],['🤖','Vértice',"ir('assist')"],a&&['🕘','Registro (quem fez o quê)','lgAbreRegistro()']],[['⚙️','Configurações',"ir('config')"]]])}
 function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v60'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
 </script>
