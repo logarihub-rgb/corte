@@ -190,7 +190,7 @@ input,select,textarea{font-size:17px!important;min-height:46px;border-radius:12p
   <p id="ldemo" class="hint"></p>
 </div>
 <div id="app" style="display:none">
-  <header><div><h1 id="htit">Sandel</h1><small id="sub" onclick="contas()" style="cursor:pointer"></small><span id="sync" class="sync"></span></div><div><button class="hb mas" aria-label="Vértice" onclick="ir('assist')"><i id="masc"></i></button><button id="hbusca" class="hb" aria-label="Buscar e ver todas as telas" onclick="abrirBusca()">🔍 Buscar</button><button aria-label="Atualizar" title="Atualizar" onclick="carregar(true)">↻</button></div></header>
+  <header><div><h1 id="htit">Sandel</h1><small id="sub" onclick="contas()" style="cursor:pointer"></small><span id="sync" class="sync"></span></div><div><button class="hb mas" aria-label="Vértice" onclick="ir('assist')"><i id="masc"></i></button><button id="hbusca" class="hb" aria-label="Buscar e ver todas as telas" onclick="abrirBusca()">🔍 Buscar</button><button id="hupd" aria-label="Atualizar" title="Atualizar dados e app" onclick="atualizaTudo()"><span>↻</span> Atualizar</button></div></header>
   <main id="main"></main>
   <nav id="nav"></nav>
   <div id="fabw"></div>
@@ -442,6 +442,8 @@ function voltaPortal(){const h=$('header');if(!h||$('#vpt'))return;const b=docum
 const VER='corte-v20';
 // só pede ao navegador para procurar versão nova; quando ela entra, o app recarrega sozinho (controllerchange)
 async function checaVersao(){try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}const b=$('#upd');b&&b.remove()}
+/* botão do topo: puxa os dados novos e, se tiver versão nova do app, já instala (recarrega sozinho) */
+async function atualizaTudo(){const b=$('#hupd');b&&b.classList.add('gir');try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();r&&r.update()}catch(e){}try{await carregar(true)}finally{b&&b.classList.remove('gir')}toast('Atualizado')}
 function mostraUpd(){if($('#upd'))return;const b=document.createElement('div');b.id='upd';b.innerHTML='<span>Nova versão do app disponível</span><button onclick="atualizaApp()">Atualizar</button>';document.body.appendChild(b)}
 async function atualizaApp(){const b=$('#upd');if(b)b.querySelector('span').textContent='Atualizando…';try{const ks=await caches.keys();await Promise.all(ks.filter(k=>k.startsWith('corte-')).map(k=>caches.delete(k)));const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}location.reload()}
 addEventListener('load',()=>setTimeout(checaVersao,1500));document.addEventListener('visibilitychange',()=>{if(!document.hidden)checaVersao()});
@@ -1571,6 +1573,7 @@ details.lgdet{margin-top:8px}details.lgdet summary{font-size:12.5px;color:var(--
 .lnk{background:none;border:0;color:var(--acc);font:inherit;font-size:13px;padding:6px 0;min-height:32px;text-decoration:underline}
 #hbusca{border-color:var(--acc);color:var(--acc);font-weight:600;font-size:13px;min-height:36px;padding:6px 10px}
 #hj-oc,#hj-pr,#cx-rec,#cx-pag,#cx-desp,#cx-aj{scroll-margin-top:80px}
+header>div:last-child{display:flex;flex-wrap:nowrap;align-items:center;flex-shrink:0}header>div:first-child{min-width:0;overflow:hidden}header #sub{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#hupd{color:var(--gold,#d8b35a)!important;border-color:var(--gold,#d8b35a)!important;font-weight:700!important;font-size:14px!important;padding:6px 10px!important;display:inline-flex;align-items:center;gap:4px;white-space:nowrap}#hbusca{white-space:nowrap}#hupd span{font-size:16px;line-height:1}#hupd.gir span{animation:gir .8s linear infinite}@keyframes gir{to{transform:rotate(360deg)}}
 </style>
 <script>
 // diálogos próprios (o confirm/prompt do celular pode ser bloqueado no app instalado)
