@@ -477,22 +477,13 @@ function juntaFilas(nome){try{const C=lstContas(),ks=[];for(let i=0;i<localStora
   if(n)salvaFila();if(!n||getStore('cor_fila_'+PIN))apagar.forEach(k=>store(k))}catch(e){}}
 async function processaFila(){if(ENV||!FILA.length)return;ENV=true;sync(true);let falhou=false;
   while(FILA.length){const it=FILA[0];let r;try{r=await call(it.a,Object.assign({},it.p,{_id:it.id}),true)}catch(e){if(/Sem conexão|PIN|ocupado|Muitas tentativas|Erro interno|timeout|Service/i.test(e.message)){if(!/Sem conexão/.test(e.message))toast('Não enviou agora: '+e.message+' · fica salvo no celular');break}r={ok:false,erro:e.message}}
-    const th=ehThaty(it);FILA.shift();salvaFila();if(!r.ok){falhou=true;toast('Não salvou: '+r.erro)}else{aplicaRaw(it);if(th)TH_SUJO=1}}
-  ENV=false;sync(FILA.length>0);if(!FILA.length&&TH_SUJO)levaThaty();if(!FILA.length){if(RAW){store(CK(),JSON.stringify(RAW));store('cor_v_'+PIN)}clearTimeout(AGS);if(falhou){carregar();return}AGS=setTimeout(()=>{if(!FILA.length&&!ENV)carregar()},20000)}}
+    FILA.shift();salvaFila();if(!r.ok){falhou=true;toast('Não salvou: '+r.erro)}else aplicaRaw(it)}
+  ENV=false;sync(FILA.length>0);if(!FILA.length){if(RAW){store(CK(),JSON.stringify(RAW));store('cor_v_'+PIN)}clearTimeout(AGS);if(falhou){carregar();return}AGS=setTimeout(()=>{if(!FILA.length&&!ENV)carregar()},20000)}}
 // o servidor já gravou: aplica o mesmo lançamento nos dados do celular (mesmas regras do servidor), sem baixar tudo de novo
 function aplicaRaw(it){if(!RAW)return;try{let db=RAW;if(it.p&&it.p.tab==='cortes'&&!RAW.cortes.some(c=>c.id===(it.p.rec?it.p.rec.id:it.p.id))&&it.a!=='put'){const ar=arqLocal();if(ar&&ar.L&&ar.L.some(c=>c.id===it.p.id)){opera({cortes:ar.L},it.a,it.p);store(AK(),JSON.stringify(ar));return}}opera(db,it.a,it.p)}catch(e){}}
 window.addEventListener('online',()=>{if(FILA.length)processaFila();else if(D)carregar()});
 function acao(a,p,fechar=true){const it={id:uid(),a,p};FILA.push(it);salvaFila();if(fechar)close_();monta();render();if(SHEETFN)SHEETFN();
   toast(navigator.onLine?'Salvo':'Salvo no celular · envia quando tiver sinal');processaFila()}
-/* 24/12/2026: corte da Thaty finalizado, folhas corrigidas ou pagamento lançado aqui vai sozinho para o app de produção dela.
-   Abre o app dela escondido (mesmo endereço, login que já está neste celular), que faz a conferência e avisa quando terminou */
-let TH_SUJO=0,TH_FR=null,TH_T=0;
-function ehThaty(it){const p=it.p||{};if(DEMO||p.tab!=='cortes'||!D)return false;const c=(D.cortes||[]).find(x=>x.id===(p.rec?p.rec.id:p.id));if(!c||!/tha|tati|taty/i.test(cliDe(c.cli).nome||''))return false;
-  if(p.campo==='pags')return true;return etSt(c,'corte').ok&&(it.a==='put'||p.campo==='cores'||(p.campo==='log'&&p.item&&p.item.e==='corte'))}
-function levaThaty(){if(TH_FR||!ADM()||!getStore('pt_pin'))return;TH_SUJO=0;const f=document.createElement('iframe');TH_FR=f;f.title='';f.setAttribute('aria-hidden','true');f.tabIndex=-1;
-  f.style.cssText='position:fixed;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;pointer-events:none';f.src='../producao-thaty/novo.html?sync=1';document.body.appendChild(f);TH_T=setTimeout(()=>fimThaty(false),120000)}
-function fimThaty(ok){if(!TH_FR)return;clearTimeout(TH_T);TH_FR.remove();TH_FR=null;if(ok)toast('App da Thaty atualizado ✓');if(TH_SUJO&&!FILA.length)levaThaty()}
-window.addEventListener('message',e=>{if(e.origin===location.origin&&TH_FR&&e.source===TH_FR.contentWindow&&e.data&&e.data.t==='thaty-sync')fimThaty(!!e.data.ok)});
 function vFila(){if(!FILA.length)return'';return`<div class="fila"><span>${FILA.length} lançamento${FILA.length>1?'s':''} ${navigator.onLine?'sendo enviado…':'aguardando sinal (já está salvo no celular)'}</span>${navigator.onLine?`<button onclick="processaFila()">Enviar</button>`:''}</div>`}
 
 /* ============ NAVEGAÇÃO ============ */
@@ -597,64 +588,79 @@ function novoMini(pid){const p=corteDe(pid);if(!p)return;const n=filhos(pid).len
   Object.assign(FORM,{cli:p.cli,pai:pid,cod:p.cod+'-R'+n,data:hoje(),preco:p.preco!=null?p.preco:'',fila:(+p.fila||0)+n/100,
     log:['descanso','infesto','corte'].map((e,i)=>({id:uid()+i,e,t:'f',em:new Date().toISOString(),por:(D.user&&D.user.nome)||'',pulo:1}))});reopen(htmlForm())}
 function detCorte(id){open_(htmlCorte(id),()=>{if(corteDe(id))reopen(htmlCorte(id));else close_()});carregaFotos(id)}
-function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cliDe(c.cli),s=status(c),adm=ADM();
+/* tela do corte: um botão dourado só (o próximo passo); o resto fica em seções que abrem com um toque */
+const DOPEN={};
+const sec=(k,tit,res,corpo)=>`<details class="fn-det" ${DOPEN[k]?'open':''} ontoggle="DOPEN['${k}']=this.open"><summary><span>${tit}${res?` <span class="mut" style="font-weight:400;font-size:13px">· ${res}</span>`:''}</span></summary>${corpo}</details>`;
+function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cliDe(c.cli),s=status(c),adm=ADM(),p=proxima(c),pn1=esc((cl.nome||'o cliente').split(' ')[0]);
   let h=`<div class="row sp"><h2>${esc(c.cod)} · ${esc(cl.nome)}</h2><span class="pill ${s.k}">${esc(s.t)}</span></div>
   ${c.pai&&corteDe(c.pai)?`<div class="mut">Retalho do <button class="lnk" onclick="detCorte('${c.pai}')">${esc(corteDe(c.pai).cod)}</button></div>`:''}<div class="mut">${esc(c.modelo||'')}${c.ref?' · risco '+esc(c.ref):''} · ${dbrY(c.data)}${c.retirado?' · retirado '+dbr(c.retirado):''}</div>${c.compra?`<div class="mut" style="margin-top:2px">Tecido da compra <b style="color:var(--ink)">${esc(c.compra)}</b>${naoPago(c)?' · <span style="color:var(--warn)">'+(livreHoje()?'falta pagar, corte liberado hoje':'corte não autorizado, falta pagar')+'</span>':''}</div>`:''}
   <div class="grid3" style="margin-top:12px"><div class="st"><span class="k">Peças</span><b>${n0(k.total)}</b></div><div class="st"><span class="k">Folhas</span><b>${n0(k.folhas)}</b></div><div class="st"><span class="k">Rolos</span><b>${n0(k.rolos)}</b></div></div>`;
-  if(adm&&k.interno)h+=`<div class="st" style="margin-top:8px"><span class="k">Este seria o valor do corte</span><b style="font-size:17px">${brl(k.valor)}</b><div class="mut" style="font-size:12px">Não cobra por peça: a despesa é dividida entre Manuel e Sandy</div></div>`;
-  else if(adm)h+=`<div class="grid3" style="margin-top:8px"><div class="st"><span class="k">Valor</span><b style="font-size:17px">${brl(k.valor)}</b></div><div class="st"><span class="k">Pago</span><b style="font-size:17px">${brl(k.pago)}</b></div><div class="st"><span class="k">Saldo</span><b style="font-size:17px;color:${k.saldo>0.01?'var(--warn)':'var(--ok)'}">${brl(k.saldo)}</b></div></div>`;
-  // ordem do infesto logo no topo: quem vai enfestar já começa sabendo a ordem
-  if(!c.retirado&&!etSt(c,'infesto').ok&&(c.cores||[]).some(x=>+x.rolos>0))h+=`<button class="btn" style="margin-top:10px" onclick="fichaInfesto('${id}')">🖨 Imprimir ordem do infesto</button>`;
-  if(!c.retirado&&!ehSocio(c))h+=`<button class="btn sec wa" style="margin-top:10px" onclick="avisaCli('${id}')">📲 Mandar link no WhatsApp</button>`;
-  // corte sem risco de retalho: etiqueta para as pontas guardadas, liberada depois do enfesto
-  if(!c.retirado&&!k.retT&&etSt(c,'infesto').ok)h+=`<button class="btn sec" style="margin-top:10px" onclick="etqRetalho('${id}')">🖨 Etiqueta de retalho (pontas)</button>`;
-  // etapas
-  h+=`<h3>Etapas</h3>`+ETAPAS.map(([e,n])=>{const st=etSt(c,e);let info='',b='';
-    if(st.ok)info=st.f.pulo?'feito':(TIMED[e]&&st.i?hm(st.i.em)+' – '+hm(st.f.em)+' · '+dur(st.i.em,st.f.em)+' · '+esc(st.i.por):dhm(st.f.em)+' · '+esc(st.f.por||''));
-    else if(st.on)info='desde '+dhm(st.i.em)+' ('+dur(st.i.em,new Date().toISOString())+') · '+esc(st.i.por);
-    if(e==='embalagem'&&st.ok){const P=pk(c);if(P.n)info+=' · '+P.n+' pack'+(P.n>1?'s':'')+'/volume · '+(P.vol||k.sacos.length)+' volumes'}
-    if(!c.retirado){if(!TIMED[e]){if(!st.ok)b=`<button class="btn sm" onclick="marca('${id}','${e}','f')">${rotEt(e,'f')}</button>`}
-      else if(st.on)b=`<button class="btn sm" onclick="marca('${id}','${e}','f')">Finalizar</button>`;else if(!st.ok)b=`<button class="btn sm sec" onclick="marca('${id}','${e}','i')">Iniciar</button>`+`<button class="x" style="color:var(--mut);font-size:13px" onclick="pular('${id}','${e}')">pular</button>`}
-    if(e==='infesto'&&!st.ok&&(c.cores||[]).some(x=>+x.rolos>0))b=`<button class="btn sm sec" onclick="fichaInfesto('${id}')">🖨 Ordem</button>`+b;
-    if(!c.retirado&&(st.on||st.ok))b+=`<button class="x" style="color:var(--mut);font-size:13px;margin-left:6px" onclick="desfaz('${id}','${e}')">↩ desfazer</button>`;
-    return`<div class="et"><div><span class="nm" style="color:${st.ok?'var(--ok)':st.on?'var(--warn)':'var(--ink)'}">${st.ok?'✓ ':st.on?'▶ ':''}${n}</span><small>${info||'—'}</small></div><div class="row">${b}</div></div>`}).join('');
-  // ocorrências
-  const oc=c.ocorr||[];
-  h+=`<h3>Inspeção do tecido</h3>`+(oc.length?oc.map(o=>`<div class="card ${o.aut?'':o.neg?'alert bad':'alert'}" style="padding:10px">
-     <div class="row sp"><b>${esc(o.desc||'Ocorrência')}</b><span class="pill ${o.aut?'ok':o.neg?'bad':'warn'}">${o.aut?'autorizado '+dbr(o.aut):o.neg?'não autorizado':'aguardando'}</span></div>
-     <div class="mut" style="font-size:12px">${dhm(o.em)} · ${esc(o.por||'')}</div>
-     <div class="thumbs">${(o.fotos||[]).map(f=>`<img data-foto="${esc(f)}" onclick="verFoto('${esc(f)}')">`).join('')}</div>
-     ${!o.aut&&!o.neg?`<div class="row" style="margin-top:8px;gap:6px"><button class="btn sm wa" onclick="enviaOc('${id}','${o.id}')">Enviar ao cliente</button><button class="btn sm" onclick="autoriza('${id}','${o.id}',1)">Autorizou</button><button class="btn sm bad" onclick="autoriza('${id}','${o.id}',0)">Não</button></div>`:''}</div>`).join(''):'<div class="mut" style="font-size:13px">Nenhuma ocorrência registrada.</div>')
-    +(c.retirado?'':`<button class="btn sec" onclick="fOcorr('${id}')">Registrar ocorrência (foto)</button>`);
+  // o próximo passo, em dourado (o único)
+  if(!c.retirado){const pend=pendOc(c).length;
+    if(pend)h+=`<div class="hint" style="margin-top:12px;color:var(--warn)">Esperando o cliente autorizar a ocorrência do tecido.</div>`;
+    else if(p){if(p.e==='corte'&&p.t==='f'&&!etSt(c,'contagem').ok)h+=`<button class="btn" style="margin-top:12px" onclick="marca('${id}','contagem','i')">Contar papagaios</button><button class="btn sec" onclick="marca('${id}','corte','f')">Finalizar corte</button>`;
+      else h+=`<button class="btn" style="margin-top:12px" onclick="marca('${id}','${p.e}','${p.t}')">${esc(rotEt(p.e,p.t))}</button>`;
+      if(p.e==='infesto'&&p.t==='i'&&(c.cores||[]).some(x=>+x.rolos>0))h+=`<button class="btn sec" onclick="fichaInfesto('${id}')">🖨 Ordem do infesto</button>`}
+    /* corte pronto: primeiro cobrar (ou mandar o PDF, se já pagou), depois pagamento e retirada */
+    else if(adm&&!k.interno&&k.saldo>0.01)h+=`<button class="btn" style="margin-top:12px" onclick="cobrar('${id}')">📲 Cobrar ${pn1} no WhatsApp com o PDF</button><button class="btn sec" onclick="fPag('${id}')">Registrar pagamento</button><button class="btn sec" onclick="enviaPDF('${id}')">Enviar só o PDF</button><button class="btn sec" onclick="retirar('${id}')">Marcar como retirado</button>`;
+    else h+=`<button class="btn" style="margin-top:12px" onclick="enviaPDF('${id}')">📄 Enviar PDF para ${pn1}</button><button class="btn sec" onclick="retirar('${id}')">Marcar como retirado</button>`}
+  // tecido e peças
+  let tp='';
+  if(k.cores.length)tp+=`<table><tr><th>Cor</th><th>Rolos</th><th>Folhas</th>${k.retT?'<th>Ret.</th>':''}${k.T.map(t=>`<th>${esc(t)}</th>`).join('')}<th>Total</th></tr>
+    ${k.cores.map(x=>`<tr><td>${dot(x.cor)} ${esc(x.cor)}</td><td>${x.rolos}</td><td>${x.folhas||'<span class="mut">—</span>'}</td>${k.retT?`<td>${x.fret||'<span class="mut">—</span>'}</td>`:''}${k.T.map(t=>`<td>${n0(x.p[t])}</td>`).join('')}<td><b>${n0(x.tot)}</b></td></tr>`).join('')}
+    <tr class="tot"><td>Total</td><td>${k.rolos}</td><td>${k.folhas}</td>${k.retT?`<td>${k.fret}</td>`:''}${k.T.map(t=>`<td>${n0(k.porT[t])}</td>`).join('')}<td>${n0(k.total)}</td></tr></table>
+    ${k.retalho?`<div class="hint">Inclui ${n0(k.retalho)} peças do retalho (${k.fret} folhas × ${k.retT}).</div>`:''}`;
+  tp+=k.folhas?`<button class="btn sec" onclick="fFolhas('${id}')">Corrigir folhas</button>`:`<div class="hint">As folhas de cada cor são lançadas na contagem dos papagaios.</div>`;
+  const tpH=sec('tp','Tecido e peças',(k.cores.map(x=>x.cor).join(', ')||'—'),tp);
+  const sq=seqHtml(c.cores),oiH=sq?sec('oi','Ordem do enfesto',(c.cores||[]).reduce((a,x)=>a+(+x.rolos||0),0)+' rolos',`${sq}<button class="btn sec" onclick="fichaInfesto('${id}')">🖨 Imprimir ordem do enfesto (10x15)</button>`):'';
   // risco
-  h+=`<h3>Risco</h3><table>
+  const rsH=sec('rs','Risco',esc(c.modelo||'falta lançar'),`<table>
     <tr><td>Modelo</td><td>${esc(c.modelo||'—')} ${c.ref?'· ref '+esc(c.ref):''}</td></tr>
     <tr><td>Aproveitamento</td><td>${c.aprov?n1(c.aprov)+'%':'—'}</td></tr>
     <tr><td>Comprimento × largura</td><td>${c.comp?n1(c.comp)+' m':'—'} × ${c.larg?n1(c.larg)+' m':'—'}</td></tr>
     <tr><td>Encaixes</td><td>${k.T.filter(t=>+(c.enc||{})[t]).map(t=>c.enc[t]+' '+t).join(' + ')||'—'} ${k.encT?'= '+k.encT:''}</td></tr>
     ${k.retT?`<tr><td>Risco de retalho</td><td>${c.retComp?n1(c.retComp)+' m · ':''}${k.T.filter(t=>+(c.ret||{})[t]).map(t=>c.ret[t]+' '+t).join(' + ')} = ${k.retT}</td></tr>`:''}
-  </table>${c.foto?`<img class="ft" data-foto="${esc(c.foto)}" onclick="verFoto('${esc(c.foto)}','${c.id}')"><div class="mut" style="font-size:12px;text-align:center;margin-top:4px">Toque no risco para abrir</div>`:''}`;
-  // tecido e peças
-  h+=`<h3>Tecido e peças</h3>`;
-  if(k.cores.length){h+=`<table><tr><th>Cor</th><th>Rolos</th><th>Folhas</th>${k.retT?'<th>Ret.</th>':''}${k.T.map(t=>`<th>${esc(t)}</th>`).join('')}<th>Total</th></tr>
-    ${k.cores.map(x=>`<tr><td>${dot(x.cor)} ${esc(x.cor)}</td><td>${x.rolos}</td><td>${x.folhas||'<span class="mut">—</span>'}</td>${k.retT?`<td>${x.fret||'<span class="mut">—</span>'}</td>`:''}${k.T.map(t=>`<td>${n0(x.p[t])}</td>`).join('')}<td><b>${n0(x.tot)}</b></td></tr>`).join('')}
-    <tr class="tot"><td>Total</td><td>${k.rolos}</td><td>${k.folhas}</td>${k.retT?`<td>${k.fret}</td>`:''}${k.T.map(t=>`<td>${n0(k.porT[t])}</td>`).join('')}<td>${n0(k.total)}</td></tr></table>
-    ${k.retalho?`<div class="hint">Inclui ${n0(k.retalho)} peças do retalho (${k.fret} folhas × ${k.retT}).</div>`:''}`}
-  if(k.folhas)h+=`<button class="btn sec" onclick="fFolhas('${id}')">Corrigir folhas</button>`;else h+=`<div class="hint">As folhas de cada cor são lançadas na contagem dos papagaios.</div>`;
-  const sq=seqHtml(c.cores);if(sq)h+=`<h3>Ordem do infesto</h3>${sq}<button class="btn sec" onclick="fichaInfesto('${id}')">🖨 Imprimir ordem do infesto (10x15)</button>`;
-  // embalagem
-  {const P=pk(c);if(P.n||etSt(c,'embalagem').ok){h+=`<h3>Embalagem</h3><div class="grid2"><div class="st"><span class="k">Packs por volume</span><b>${P.n||'—'}</b></div><div class="st"><span class="k">Volumes</span><b>${P.vol||k.sacos.length||'—'}</b></div></div>`;
-   if(k.sacos.length)h+=`<table style="margin-top:8px"><tr><th>Volume</th><th>Tamanho</th><th>Packs</th><th>Peças</th></tr>${k.sacos.map(s=>`<tr><td>${s.n}</td><td>${esc(s.tam)}${s.ret?' <span class="pill">retalho</span>':''}</td><td>${s.packs}</td><td>${s.folhas?n0(s.pecas):'—'}</td></tr>`).join('')}</table>
+  </table>${c.foto?`<img class="ft" data-foto="${esc(c.foto)}" onclick="verFoto('${esc(c.foto)}','${c.id}')"><div class="mut" style="font-size:12px;text-align:center;margin-top:4px">Toque no risco para abrir</div>`:''}<button class="btn sec" onclick="fCorte('${id}')">Editar corte</button>`);
+  // mini cortes
+  let mcH='';if(!c.pai){const fl=filhos(id);mcH=sec('mc','Retalhos',fl.length?fl.map(x=>esc(x.cod)).join(', '):'nenhum',`${fl.map(x=>cardCorte(x,false)).join('')}<button class="btn sec" onclick="novoMini('${id}')">+ Retalho</button><div class="hint">Outro modelo, outros tamanhos e qualquer cor, com a sobra deste corte. Cada retalho tem papagaio, etiquetas e PDF próprios.</div>`)}
+  // ordem: risco, ordem do enfesto, retalhos, tecido e peças; depois as etapas
+  h+=rsH+oiH+mcH+tpH;
+  // etapas (sempre à vista, sem botão dourado)
+  h+=`<h3>Etapas</h3>`+ETAPAS.map(([e,n])=>{const st=etSt(c,e);let info='',b='';
+    if(st.ok)info=st.f.pulo?'feito':(TIMED[e]&&st.i?hm(st.i.em)+' – '+hm(st.f.em)+' · '+dur(st.i.em,st.f.em)+' · '+esc(st.i.por):dhm(st.f.em)+' · '+esc(st.f.por||''));
+    else if(st.on)info='desde '+dhm(st.i.em)+' ('+dur(st.i.em,new Date().toISOString())+') · '+esc(st.i.por);
+    if(e==='embalagem'&&st.ok){const P=pk(c);if(P.n)info+=' · '+P.n+' pack'+(P.n>1?'s':'')+'/volume · '+(P.vol||k.sacos.length)+' volumes'}
+    if(!c.retirado){if(!TIMED[e]){if(!st.ok)b=`<button class="btn sm sec" onclick="marca('${id}','${e}','f')">${rotEt(e,'f')}</button>`}
+      else if(st.on)b=`<button class="btn sm sec" onclick="marca('${id}','${e}','f')">Finalizar</button>`;else if(!st.ok)b=`<button class="btn sm sec" onclick="marca('${id}','${e}','i')">Iniciar</button>`+`<button class="x" style="color:var(--mut);font-size:13px" onclick="pular('${id}','${e}')">pular</button>`}
+    if(!c.retirado&&(st.on||st.ok))b+=`<button class="x" style="color:var(--mut);font-size:13px;margin-left:6px" onclick="desfaz('${id}','${e}')">↩ desfazer</button>`;
+    return`<div class="et"><div><span class="nm" style="color:${st.ok?'var(--ok)':st.on?'var(--warn)':'var(--ink)'}">${st.ok?'✓ ':st.on?'▶ ':''}${n}</span><small>${info||'—'}</small></div><div class="row">${b}</div></div>`}).join('');
+  // embalagem e etiquetas
+  {const P=pk(c);if(P.n||etSt(c,'embalagem').ok){let e=`<div class="grid2"><div class="st"><span class="k">Packs por volume</span><b>${P.n||'—'}</b></div><div class="st"><span class="k">Volumes</span><b>${P.vol||k.sacos.length||'—'}</b></div></div>`;
+   if(k.sacos.length)e+=`<table style="margin-top:8px"><tr><th>Volume</th><th>Tamanho</th><th>Packs</th><th>Peças</th></tr>${k.sacos.map(s=>`<tr><td>${s.n}</td><td>${esc(s.tam)}${s.ret?' <span class="pill">retalho</span>':''}</td><td>${s.packs}</td><td>${s.folhas?n0(s.pecas):'—'}</td></tr>`).join('')}</table>
     ${etSt(c,'contagem').ok?`<button class="btn sec" onclick="etiquetas('${id}')">🖨 Imprimir todas as etiquetas${!c.pai&&filhos(id).length?' (principal e retalho)':''}</button><button class="btn sec" onclick="fImpressao('${id}')">Escolher quais etiquetas imprimir</button>`:'<div class="hint">As etiquetas saem depois da contagem de papagaio.</div>'}`;
-   h+=`<button class="btn sec" onclick="fEmb('${id}')">Corrigir embalagem</button>`}}
-  // pagamento
-  if(adm&&!k.interno){h+=`<h3>Pagamento</h3><div class="mut" style="font-size:13px">${n0(k.total)} peças × ${brl(k.preco)} = <b class="acc">${brl(k.valor)}</b></div>`
-    +((c.pags||[]).length?`<table style="margin-top:6px">${c.pags.map(p=>`<tr><td>${dbr(p.data)} · ${esc(p.forma||'')}</td><td>${brl(p.valor)} <button class="x" onclick="rmPag('${id}','${p.id}')">×</button></td></tr>`).join('')}</table>`:'')
-    +(k.saldo>0.01?`<button class="btn" onclick="fPag('${id}')">Registrar pagamento</button><button class="btn wa" onclick="cobrar('${id}')">Cobrar no WhatsApp com o PDF</button>`:'')}
-  if(!c.pai){const fl=filhos(id);h+=`<h3>Retalhos</h3>${fl.map(x=>cardCorte(x,false)).join('')}<button class="btn sec" onclick="novoMini('${id}')">+ Retalho</button><div class="hint">Outro modelo, outros tamanhos e qualquer cor, com a sobra deste corte. Cada retalho tem papagaio, etiquetas e PDF próprios.</div>`}
-  h+=`<h3>Cliente</h3><button class="btn wa" onclick="enviaPDF('${id}')">Enviar PDF para ${esc((cl.nome||'o cliente').split(' ')[0])}</button>`;
-  h+=`<button class="btn sec" onclick="retirar('${id}')">${c.retirado?'Desfazer retirada':'Marcar como retirado'}</button>
-    <button class="btn sec" onclick="fCorte('${id}')">Editar corte</button>${adm?`<button class="btn bad" onclick="excluiCorte('${id}')">Excluir corte</button>`:''}`;
+   e+=`<button class="btn sec" onclick="fEmb('${id}')">Corrigir embalagem</button>`;h+=sec('em','Embalagem e etiquetas',(P.vol||k.sacos.length)+' volumes',e)}}
+  // inspeção
+  const oc=c.ocorr||[];
+  h+=sec('oc','Inspeção do tecido',oc.length?oc.length+' ocorrência'+(oc.length>1?'s':''):'sem ocorrência',(oc.length?oc.map(o=>`<div class="card ${o.aut?'':o.neg?'alert bad':'alert'}" style="padding:10px">
+     <div class="row sp"><b>${esc(o.desc||'Ocorrência')}</b><span class="pill ${o.aut?'ok':o.neg?'bad':'warn'}">${o.aut?'autorizado '+dbr(o.aut):o.neg?'não autorizado':'aguardando'}</span></div>
+     <div class="mut" style="font-size:12px">${dhm(o.em)} · ${esc(o.por||'')}</div>
+     <div class="thumbs">${(o.fotos||[]).map(f=>`<img data-foto="${esc(f)}" onclick="verFoto('${esc(f)}')">`).join('')}</div>
+     ${!o.aut&&!o.neg?`<div class="row" style="margin-top:8px;gap:6px"><button class="btn sm sec" onclick="enviaOc('${id}','${o.id}')">Enviar ao cliente</button><button class="btn sm sec" onclick="autoriza('${id}','${o.id}',1)">Autorizou</button><button class="btn sm bad" onclick="autoriza('${id}','${o.id}',0)">Não</button></div>`:''}</div>`).join(''):'')
+    +(c.retirado?'':`<button class="btn sec" onclick="fOcorr('${id}')">Registrar ocorrência (foto)</button>`));
+  // dinheiro
+  if(adm){let d='';if(k.interno)d=`<div class="mut" style="font-size:13px">Seria ${brl(k.valor)}. Não cobra por peça: a despesa é dividida entre Manuel e Sandy.</div>`;
+    else{d=`<div class="grid3"><div class="st"><span class="k">Valor</span><b style="font-size:17px">${brl(k.valor)}</b></div><div class="st"><span class="k">Pago</span><b style="font-size:17px">${brl(k.pago)}</b></div><div class="st"><span class="k">Saldo</span><b style="font-size:17px;color:${k.saldo>0.01?'var(--warn)':'var(--ok)'}">${brl(k.saldo)}</b></div></div>
+      <div class="mut" style="font-size:13px;margin-top:8px">${n0(k.total)} peças × ${brl(k.preco)} = <b class="acc">${brl(k.valor)}</b></div>`
+      +((c.pags||[]).length?`<table style="margin-top:6px">${c.pags.map(p=>`<tr><td>${dbr(p.data)} · ${esc(p.forma||'')}</td><td>${brl(p.valor)} <button class="x" onclick="rmPag('${id}','${p.id}')">×</button></td></tr>`).join('')}</table>`:'')
+      +(k.saldo>0.01?`<button class="btn sec" onclick="fPag('${id}')">Registrar pagamento</button><button class="btn sec" onclick="cobrar('${id}')">📲 Cobrar no WhatsApp com o PDF</button>`:'')}
+    h+=sec('pg','Pagamento',k.interno?'sócio':k.saldo>0.01?'falta '+brl(k.saldo):'pago',d)}
+  // cliente e mais
+  let m=`<button class="btn sec" onclick="enviaPDF('${id}')">📄 Enviar PDF para ${pn1}</button>`;
+  if(!c.retirado&&!ehSocio(c))m+=`<button class="btn sec" onclick="avisaCli('${id}')">📲 Mandar link de acompanhamento</button>`;
+  if(!c.retirado&&!k.retT&&etSt(c,'infesto').ok)m+=`<button class="btn sec" onclick="etqRetalho('${id}')">🖨 Etiqueta de retalho (pontas)</button>`;
+  if(p||c.retirado)m+=`<button class="btn sec" onclick="retirar('${id}')">${c.retirado?'Desfazer retirada':'Marcar como retirado'}</button>`;
+  m+=`<button class="btn sec" onclick="fCorte('${id}')">Editar corte</button>${adm?`<button class="btn bad" onclick="excluiCorte('${id}')">Excluir corte</button>`:''}`;
+  h+=sec('cl','Cliente e mais opções','',m);
   return h}
 let EMB=null;
 // embalagem: só pergunta quantos packs cabem num saco; o app monta os sacos e as etiquetas na hora
