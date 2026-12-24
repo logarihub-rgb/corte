@@ -586,7 +586,7 @@ async function retirar(id){const c=corteDe(id),k=calc(c);if(!c.retirado&&k.saldo
 /* mini corte: retalho do corte (outro modelo e/ou outras cores), com papagaio próprio; o tecido já descansou junto com o corte */
 function novoMini(pid){const p=corteDe(pid);if(!p)return;const n=filhos(pid).length+1;fCorte(null);
   Object.assign(FORM,{cli:p.cli,pai:pid,cod:p.cod+'-R'+n,data:hoje(),preco:p.preco!=null?p.preco:'',fila:(+p.fila||0)+n/100,
-    log:[{id:uid(),e:'descanso',t:'f',em:new Date().toISOString(),por:(D.user&&D.user.nome)||'',pulo:1}]});reopen(htmlForm())}
+    log:['descanso','infesto','corte'].map((e,i)=>({id:uid()+i,e,t:'f',em:new Date().toISOString(),por:(D.user&&D.user.nome)||'',pulo:1}))});reopen(htmlForm())}
 function detCorte(id){open_(htmlCorte(id),()=>{if(corteDe(id))reopen(htmlCorte(id));else close_()});carregaFotos(id)}
 function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cliDe(c.cli),s=status(c),adm=ADM();
   let h=`<div class="row sp"><h2>${esc(c.cod)} · ${esc(cl.nome)}</h2><span class="pill ${s.k}">${esc(s.t)}</span></div>
@@ -699,7 +699,7 @@ function fCorte(id){const c=id?corteDe(id):null,cfg=D.config;
   open_(htmlForm());carregaFotos()}
 function htmlForm(){const F=FORM,adm=ADM(),k=calc(Object.assign({},F,{enc:pick(F.enc),ret:F._ret?pick(F.ret):{}}));
   const cls=(D.clientes||[]).slice().sort((a,b)=>a.nome.localeCompare(b.nome));
-  return`<h2>${F.pai?(F._novo?'Novo retalho':'Editar retalho'):F._novo?'Novo corte':'Editar '+esc(F.cod)}</h2><div class="mut">${esc(F.cod)}${F.pai&&corteDe(F.pai)?' · retalho do '+esc(corteDe(F.pai).cod)+'. Escolha o modelo, os tamanhos e as cores do retalho (pode ser cor que não estava no enfesto). Rolos pode ficar 0.':''}</div>
+  return`<h2>${F.pai?(F._novo?'Novo retalho':'Editar retalho'):F._novo?'Novo corte':'Editar '+esc(F.cod)}</h2><div class="mut">${esc(F.cod)}${F.pai&&corteDe(F.pai)?' · retalho do '+esc(corteDe(F.pai).cod)+'. Escolha o modelo, os tamanhos e as cores do retalho (pode ser cor que não estava no enfesto). Retalho não tem rolo: lance só as folhas de cada cor.':''}</div>
   <label>Cliente</label><select ${!adm&&!F._novo?'disabled':''} onchange="FORM.cli=this.value;if(this.value!=='__novo'){const c=cliDe(this.value);if(c.preco!=null&&FORM._novo)FORM.preco=c.preco}reopen(htmlForm())">
     <option value="">Escolha…</option>${cls.map(c=>`<option value="${c.id}" ${F.cli===c.id?'selected':''}>${esc(c.nome)}</option>`).join('')}${adm?`<option value="__novo" ${F.cli==='__novo'?'selected':''}>+ Novo cliente</option>`:''}</select>
   ${F.cli==='__novo'?`<label>Nome do novo cliente</label><input value="${esc(F._nnome||'')}" oninput="FORM._nnome=this.value">`:''}
@@ -724,10 +724,10 @@ function htmlForm(){const F=FORM,adm=ADM(),k=calc(Object.assign({},F,{enc:pick(F
    <label>Encaixes no retalho</label>${F._tams.map(t=>`<div class="lin"><span class="nm"><b>${esc(t)}</b></span>${stepper('ret',t)}</div>`).join('')}
    <div class="hint">Retalho: ${k.retT} peças por folha.</div></div>`:''}
   <h3>Tecido</h3>
-  ${F.cores.map((x,i)=>`<div class="lin"><span class="nm">${dot(x.cor)}<b>${esc(x.cor)}</b></span><div class="row"><span class="mut" style="font-size:11px">rolos</span>${stepper('cor',i,'rolos')}<button class="x" onclick="FORM.cores.splice(${i},1);reopen(htmlForm())">×</button></div></div>`).join('')}
+  ${F.cores.map((x,i)=>`<div class="lin"><span class="nm">${dot(x.cor)}<b>${esc(x.cor)}</b></span><div class="row"><span class="mut" style="font-size:11px">${F.pai?'folhas':'rolos'}</span>${stepper('cor',i,F.pai?'folhas':'rolos')}<button class="x" onclick="FORM.cores.splice(${i},1);reopen(htmlForm())">×</button></div></div>`).join('')}
   ${F._pick?htmlPick():`<button class="btn sec" onclick="abrePick()">+ Cores</button>`}
-  ${F.cores.length>1?`<div class="hint" style="margin:8px 0 4px">Ordem do infesto:</div>${seqHtml(F.cores)}`:''}${F.cores.some(x=>+x.rolos>0)?`<button type="button" class="btn sec" onclick="fichaInfesto(null,FORM)">Imprimir ordem do infesto (10x15)</button>`:''}
-  <div class="hint">As folhas de cada cor são lançadas depois do infesto.</div>
+  ${F.cores.length>1&&!F.pai?`<div class="hint" style="margin:8px 0 4px">Ordem do infesto:</div>${seqHtml(F.cores)}`:''}${F.cores.some(x=>+x.rolos>0)?`<button type="button" class="btn sec" onclick="fichaInfesto(null,FORM)">Imprimir ordem do infesto (10x15)</button>`:''}
+  <div class="hint">${F.pai?'Com as folhas lançadas, o retalho já vai direto para a embalagem.':'As folhas de cada cor são lançadas depois do infesto.'}</div>
   ${adm?`<h3>Preço</h3><label>Preço por peça R$</label><input inputmode="decimal" value="${m2(F.preco)}" placeholder="${m2(D.config.preco||0.4)}" oninput="FORM.preco=num(this.value)" onblur="this.value=m2(FORM.preco)">`:''}
   <label>Observação</label><input value="${esc(F.obs||'')}" oninput="FORM.obs=this.value">
   <button class="btn" onclick="salvaCorte()">Salvar corte</button>`}
@@ -757,9 +757,12 @@ async function salvaCorte(){const F=FORM;
   if(F._fotoB64){try{loading(true,'Enviando foto…');F.foto=await sobeFoto(F._fotoB64)}catch(e){toast('Foto não subiu (sem sinal?) — salvei sem a foto')}finally{loading(false)}}
   if(F.preco===''||F.preco==null)F.preco=+(cliDe(F.cli).preco??D.config.preco??0.4);
   const rec=Object.assign({},F,{enc:pick(F.enc),ret:F._ret?pick(F.ret):{},retComp:F._ret?(F.retComp||''):''});Object.keys(rec).filter(x=>x[0]==='_').forEach(x=>delete rec[x]);
+  /* retalho: só folhas por cor; com as folhas lançadas a contagem já fica feita e o próximo passo é embalar */
+  if(rec.pai){rec.cores=rec.cores.map(x=>Object.assign({},x,{rolos:0}));if(rec.cores.some(x=>+x.folhas>0)&&!(rec.log||[]).some(l=>l.e==='contagem'&&l.t==='f'))rec.log=[...(rec.log||[]),{id:uid(),e:'contagem',t:'f',em:new Date().toISOString(),por:(D.user&&D.user.nome)||''}]}
   if(F._novo&&rec.fila==null)rec.fila=(D.cortes||[]).reduce((m,c)=>Math.max(m,+c.fila||0),0)+1;
   if(!ADM())delete rec.preco;
-  const novo=F._novo;acao('put',{tab:'cortes',rec});if(novo)setTimeout(()=>detCorte(rec.id),200)}
+  const novo=F._novo;acao('put',{tab:'cortes',rec});
+  if(!novo&&rec.pai&&rec.cores.some(x=>+x.folhas>0)){const o=corteDe(rec.id);if(o&&!etSt(o,'contagem').ok)acao('push',{tab:'cortes',id:rec.id,campo:'log',item:{id:uid(),e:'contagem',t:'f',em:new Date().toISOString(),por:D.user.nome}},false)}if(novo)setTimeout(()=>detCorte(rec.id),200)}
 function chave(){return Math.random().toString(36).slice(2,8)+Math.random().toString(36).slice(2,6)}
 
 /* ============ LEITURA DO RISCO POR FOTO (OCR no aparelho) ============ */
