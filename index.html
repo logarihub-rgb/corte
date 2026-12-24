@@ -524,7 +524,7 @@ function cardCorte(c,btn=true){const k=calc(c),s=status(c),cl=cliDe(c.cli),p=pro
   <div class="row sp" style="margin-top:4px"><span class="mut">${esc(c.modelo||'')}${c.ref?' · '+esc(c.ref):''} · ${dbr(c.data)} · ${k.total?n0(k.total)+' pç':n0(k.rolos)+(k.rolos==1?' rolo':' rolos')}${naFila(c)&&!c.retirado?' · <span class="acc">na fila</span>':''}${c.compra?' · 🧵 '+esc(c.compra):''}</span></div>
   ${c.retirado?'':`<div class="lgst">${ETAPAS.map(([e,n])=>{const st=etSt(c,e);return`<i class="${st.ok?'ok':st.on?'on':''}" title="${esc(n)}"></i>`}).join('')}</div>`}
   ${b||saldo?`<div class="row sp" style="margin-top:8px">${saldo||'<span></span>'}${b}</div>`:''}</div>`}
-function vHoje(){const at=ordena(D.cortes.filter(c=>!c.retirado));
+function vHoje(){if(ADM())tecAuto();const at=ordena(D.cortes.filter(c=>!c.retirado));
   const ocs=at.filter(c=>pendOc(c).length),and=at.filter(c=>!pendOc(c).length&&proxima(c)),pr=at.filter(c=>!pendOc(c).length&&!proxima(c));
   let h='';
   const hj=D.cortes.filter(c=>c.data===hoje()),pcH=hj.reduce((s,c)=>s+calc(c).total,0);
@@ -1274,13 +1274,21 @@ const dsem=d=>DSF[new Date(d+'T12:00').getDay()]+' '+dbr(d);
 /* pedidos marcados como "Corte Sandel" no app Tecido: aparecem na fila; só libera o corte quando a compra está paga */
 function tecMarcas(){let o=D.config&&D.config.tecSandel;if(typeof o!=='object'||!o)try{o=JSON.parse(o||'{}')}catch(e){o={}}const r={};Object.keys(o||{}).forEach(k=>r[/^PRT\|[\d-]+$/.test(k)?k+' Dezembro':k]=o[k]);return r}/* marca antiga, sem o mês: era de dezembro */
 let TEC_BUSCA=0;
-function tecAuto(){let pin=null;try{pin=localStorage.getItem('tec_pin')}catch(e){}if(!pin||Date.now()-TEC_BUSCA<120000||Date.now()-TECV.t<120000)return;TEC_BUSCA=Date.now();
-  tecCompras().then(()=>{if(TAB==='fila'&&!$('.sheet'))render()}).catch(()=>{})}
+/* retirada da LOGARI vira corte na fila da Sandel na hora (id fixo pela compra: dois aparelhos nunca criam em dobro) */
+function autoLogari(){if(!ADM()||!D)return;const cl=(D.clientes||[]).find(x=>/^\s*logari\s*$/i.test(x.nome||''));if(!cl)return;
+  pedidosTec().filter(x=>ehLogari(x.v)&&!tecMarcas()[x.v.cod]).forEach(({v,d})=>{const id='tl-'+String(v.cod).replace(/[^a-z0-9]/gi,'').toLowerCase();if((D.cortes||[]).some(c=>c.id===id))return;
+    const rec={id,cod:proxCod(),cli:cl.id,data:hoje(),modelo:'',ref:'',aprov:'',comp:'',larg:'',enc:{},ret:{},packs:0,preco:+(cl.preco??D.config.preco??0.4),cores:Object.entries(d).map(([cor,n])=>({cor,rolos:n,folhas:0})),foto:'',obs:'Retirada da LOGARI no app Tecido',log:[],ocorr:[],pags:[],compra:v.cod,fila:(D.cortes||[]).reduce((m,c)=>Math.max(m,+c.fila||0),0)+1};
+    acao('put',{tab:'cortes',rec},false);toast(rec.cod+' da LOGARI entrou na fila')})}
+function tecAuto(){autoLogari();let pin=null;try{pin=localStorage.getItem('tec_pin')}catch(e){}if(!pin||Date.now()-TEC_BUSCA<120000||Date.now()-TECV.t<120000)return;TEC_BUSCA=Date.now();
+  tecCompras().then(()=>{autoLogari();if(TAB==='fila'&&!$('.sheet'))render()}).catch(()=>{})}
 const ehLogari=v=>/^\s*logari\s*$/i.test(v.cliente||'');
 /* compra do app Tecido: vem dentro da própria marca (não depende de entrar no Tecido); se a lista do Tecido estiver no celular, vale pelo pagamento mais novo */
 function tecCompra(cod){const l=(TECV.lista||[]).find(x=>x.cod===cod),m=tecMarcas()[cod];if(!m||typeof m!=='object')return l;
   return{cod,cliente:m.cl,data:m.d,tipo:'encomenda',pago:!!m.p||!!(l&&l.pago),rolos:Object.entries(m.c||{}).flatMap(([cor,n])=>Array.from({length:+n||0},()=>({cor,kg:0})))}}
-function pedidosTec(){return Object.keys(tecMarcas()).map(tecCompra).filter(Boolean).map(v=>({v,d:dispCompra(v)})).filter(x=>Object.keys(x.d).length)}
+/* 24/12/2026: toda retirada de tecido da LOGARI no app Tecido entra sozinha na fila da Sandel (sem precisar marcar), a partir de 24/12 */
+function pedidosTec(){const M=tecMarcas(),ini=(D.config||{}).logIni||'2026-12-24';
+  const lg=(TECV.lista||[]).filter(v=>ehLogari(v)&&!(v.cod in M)&&String(v.data||'')>=ini).map(v=>Object.assign({},v,{pago:true}));
+  return[...Object.keys(M).map(tecCompra).filter(Boolean),...lg].map(v=>({v,d:dispCompra(v)})).filter(x=>Object.keys(x.d).length)}
 const tecFalta=()=>{const M=tecMarcas();return Object.keys(M).some(c=>!tecCompra(c))};
 function cortarPedido(cod){const v=tecCompra(cod);if(!v)return;  let c=(D.clientes||[]).find(x=>nrm2(x.nome)===nrm2(v.cliente));
   if(!c){c={id:uid(),nome:v.cliente,tel:'',preco:D.config.preco||0.4,fora:false,chave:chave()};acao('put',{tab:'clientes',rec:c},false)}
