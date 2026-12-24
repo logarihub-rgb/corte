@@ -555,11 +555,24 @@ async function marca(id,e,t){const c=corteDe(id);if(!c)return;
     if(!v||!v.pago){try{loading(true,'Conferindo o pagamento no app Tecido…');await tecCompras();v=tecCompra(c.compra)}catch(er){}finally{loading(false)}}
     if(!v)return toast('Não deu para conferir o pagamento no app Tecido. Tente de novo com internet.');
     if(!v.pago)return toast('Corte não autorizado: o cliente ainda não pagou o tecido ('+c.compra+').')}
-  acao('push',{tab:'cortes',id,campo:'log',item:{id:uid(),e,t,em:new Date().toISOString(),por:D.user.nome}},false);snackDesf(id,e,ETN[e].split(' ')[0]+(t==='f'?' finalizado':' iniciado'))}
+  acao('push',{tab:'cortes',id,campo:'log',item:{id:uid(),e,t,em:new Date().toISOString(),por:D.user.nome}},false);snackDesf(id,e,ETN[e].split(' ')[0]+(t==='f'?' finalizado':' iniciado'));if(e==='descanso'&&t==='i')pedeAviso(id)}
 async function desfaz(id,e,sem){const c=corteDe(id);if(!c)return;const st=etSt(c,e);if(!st.on&&!st.ok)return;
   if(!sem&&!await pergunta(`Desfazer o último toque em "${ETN[e]}"?`+(st.ok&&st.i&&TIMED[e]?' A etapa volta a contar desde '+hm(st.i.em)+'.':'')))return;
   const sb=$('#snk');sb&&sb.remove();
   acao('push',{tab:'cortes',id,campo:'log',item:{id:uid(),e,t:'x',em:new Date().toISOString(),por:D.user.nome}},false);toast('Desfeito')}
+
+/* aviso ao cliente pelo WhatsApp com o link de acompanhamento (o contato é escolhido no próprio WhatsApp) */
+function avisaCli(id,tipo){const c=corteDe(id);if(!c)return;let cl=cliDe(c.cli);
+  if(!cl.chave){if(!ADM())return toast('Este cliente ainda não tem link. Peça a um sócio para gerar em Links.');const rec=Object.assign({},cl,{chave:chave()});acao('put',{tab:'clientes',rec},false);cl=rec}
+  const nm=cl.nome&&cl.nome!=='?'?' '+cl.nome.split(' ')[0]:'',ref=c.modelo?' ('+c.modelo+')':'';
+  const t=tipo==='descanso'?`Olá${nm}! O tecido do seu corte ${c.cod}${ref} começou a descansar aqui na Sandel. Você acompanha cada etapa em tempo real por este link:\n${linkPortal(cl)}`
+    :`Olá${nm}! Acompanhe o seu corte ${c.cod}${ref} na Sandel em tempo real por este link:\n${linkPortal(cl)}`;
+  location.href='https://wa.me/?text='+encodeURIComponent(t)}
+function pedeAviso(id){const c=corteDe(id);if(!c||ehSocio(c))return;
+  open_(`<h2>Descanso iniciado</h2><div class="mut">${esc(c.cod)} · ${esc(cliDe(c.cli).nome)}</div>
+  <div class="hint" style="margin-top:10px">Avise o cliente que o tecido começou a descansar. A mensagem já vai com o link para ele acompanhar.</div>
+  <button class="btn wa" style="margin-top:12px" onclick="close_();avisaCli('${id}','descanso')">Avisar no WhatsApp</button>
+  <button class="btn sec" onclick="close_()">Agora não</button>`)}
 function snackDesf(id,e,txt){let b=$('#snk');b&&b.remove();b=document.createElement('div');b.id='snk';b.innerHTML=`<span>${esc(txt)}</span><button onclick="desfaz('${id}','${e}',1)">Desfazer</button>`;document.body.appendChild(b);clearTimeout(window._snk);window._snk=setTimeout(()=>{const x=$('#snk');x&&x.remove()},7000)}
 function rotEt(e,t){if(e==='embalagem')return'Embalar';if(e==='contagem')return'Contar papagaios';return(t==='f'?'Finalizar ':'Iniciar ')+ETN[e].split(' ')[0].toLowerCase()}
 async function pular(id,e){if(!await pergunta(`Marcar "${ETN[e]}" como feito (sem horário)?`))return;const em=new Date().toISOString();
@@ -574,6 +587,7 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
   else if(adm)h+=`<div class="grid3" style="margin-top:8px"><div class="st"><span class="k">Valor</span><b style="font-size:17px">${brl(k.valor)}</b></div><div class="st"><span class="k">Pago</span><b style="font-size:17px">${brl(k.pago)}</b></div><div class="st"><span class="k">Saldo</span><b style="font-size:17px;color:${k.saldo>0.01?'var(--warn)':'var(--ok)'}">${brl(k.saldo)}</b></div></div>`;
   // ordem do infesto logo no topo: quem vai enfestar já começa sabendo a ordem
   if(!c.retirado&&!etSt(c,'infesto').ok&&(c.cores||[]).some(x=>+x.rolos>0))h+=`<button class="btn" style="margin-top:10px" onclick="fichaInfesto('${id}')">🖨 Imprimir ordem do infesto</button>`;
+  if(!c.retirado&&!ehSocio(c))h+=`<button class="btn sec wa" style="margin-top:10px" onclick="avisaCli('${id}')">📲 Mandar link no WhatsApp</button>`;
   // corte sem risco de retalho: etiqueta para as pontas guardadas, liberada depois do enfesto
   if(!c.retirado&&!k.retT&&etSt(c,'infesto').ok)h+=`<button class="btn sec" style="margin-top:10px" onclick="etqRetalho('${id}')">🖨 Etiqueta de retalho (pontas)</button>`;
   // etapas
