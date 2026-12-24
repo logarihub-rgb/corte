@@ -779,19 +779,30 @@ function parseRisco(t){const o={},T=t.replace(/\r/g,'');const f=re=>{const m=T.m
 
 /* ============ FOLHAS, OCORRÊNCIA, PAGAMENTO ============ */
 let FOL=null;
-function fFolhas(id,cont){const c=corteDe(id);if(!c)return;FOL={id,cont:!!cont,cores:JSON.parse(JSON.stringify(c.cores||[]))};open_(htmlFolhas())}
+function fFolhas(id,cont){const c=corteDe(id);if(!c)return;FOL={id,cont:!!cont,cores:JSON.parse(JSON.stringify(c.cores||[]))};
+  /* contagem rolo a rolo, na mesma ordem do enfesto; cada cor guarda as folhas de cada rolo (cores[i].rl) e o total vira a soma */
+  if(cont){let q=seqInfesto(FOL.cores);if(!q.length)q=FOL.cores.flatMap(x=>Array.from({length:+x.rolos||0},()=>({cor:x.cor})));
+    const usa={};FOL.rl=q.map(x=>{const cr=FOL.cores.find(y=>y.cor===x.cor)||{},j=usa[x.cor]=(usa[x.cor]||0),v=(cr.rl||[])[j];usa[x.cor]++;return{cor:x.cor,sep:x.sep,f:v!=null?v:(x.sep?1:'')}});
+    if(!FOL.rl.length)FOL.rl=null}
+  open_(htmlFolhas())}
+function somaRl(){if(!FOL.rl)return;FOL.cores.forEach(x=>{const v=FOL.rl.filter(r=>r.cor===x.cor).map(r=>+r.f||0);x.rl=v;x.folhas=v.reduce((a,b)=>a+b,0)})}
+function stRol(i){const v=FOL.rl[i].f,r=`FOL.rl[${i}].f`;
+  return`<div class="step"><button onclick="${r}=Math.max(0,(+${r}||0)-1);reopen(htmlFolhas())">−</button><input inputmode="numeric" placeholder="0" value="${v===''?'':v}" onchange="${r}=num(this.value);reLater(()=>reopen(htmlFolhas()))"><button onclick="${r}=(+${r}||0)+1;reopen(htmlFolhas())">+</button></div>`}
 function stFol(i,campo){const v=FOL.cores[i][campo]||0,r=`FOL.cores[${i}].${campo}`;
   return`<div class="step"><button onclick="${r}=Math.max(0,(+${r}||0)-1);reopen(htmlFolhas())">−</button><input inputmode="numeric" value="${v}" onchange="${r}=num(this.value);reLater(()=>reopen(htmlFolhas()))"><button onclick="${r}=(+${r}||0)+1;reopen(htmlFolhas())">+</button></div>`}
-function htmlFolhas(){const c=corteDe(FOL.id),k=calc(Object.assign({},c,{cores:FOL.cores}));
+function htmlFolhas(){somaRl();const c=corteDe(FOL.id),k=calc(Object.assign({},c,{cores:FOL.cores}));let nR=0;
   return`<h2>${FOL.cont?'Contagem de papagaio':'Folhas por cor'}</h2><div class="mut">${esc(c.cod)} · ${esc(c.modelo)} · risco ${k.encT} pç/folha${k.retT?' · retalho '+k.retT+' pç/folha':''}</div>
-  <label>Folhas do risco principal</label>
-  ${FOL.cores.map((x,i)=>`<div class="lin"><span class="nm">${dot(x.cor)}<b>${esc(x.cor)}</b><span class="mut" style="font-size:12px">${x.rolos} rolo${+x.rolos==1?'':'s'}</span></span>${stFol(i,'folhas')}</div>`).join('')}
+  ${FOL.rl?`<label>Folhas de cada rolo, na ordem do enfesto</label>
+  ${FOL.rl.map((x,i)=>`<div class="lin"><span class="nm"><b class="acc" style="min-width:26px">${x.sep?'·':(++nR)+'º'}</b>${dot(x.cor)}<b>${esc(x.cor)}</b>${x.sep?'<span class="mut" style="font-size:12px">folha de separação</span>':''}</span>${stRol(i)}</div>`).join('')}
+  <div class="card" style="margin-top:8px">${FOL.cores.filter(x=>+x.rolos).map(x=>`<div class="row sp"><span class="nm">${dot(x.cor)} ${esc(x.cor)}</span><b>${n0(x.folhas)} folhas</b></div>`).join('')}</div>`
+  :`<label>Folhas do risco principal</label>
+  ${FOL.cores.map((x,i)=>`<div class="lin"><span class="nm">${dot(x.cor)}<b>${esc(x.cor)}</b><span class="mut" style="font-size:12px">${x.rolos} rolo${+x.rolos==1?'':'s'}</span></span>${stFol(i,'folhas')}</div>`).join('')}`}
   ${k.retT?`<label>Folhas do retalho${c.retComp?' ('+n1(c.retComp)+' m)':''}</label>${FOL.cores.map((x,i)=>`<div class="lin"><span class="nm">${dot(x.cor)}<b>${esc(x.cor)}</b></span>${stFol(i,'fret')}</div>`).join('')}`:''}
   <div class="card" style="margin-top:10px"><div class="row sp"><span class="k">Peças</span><b class="big acc">${n0(k.total)}</b></div>
   ${k.T.map(t=>`<div class="row sp"><span>${esc(t)}</span><b>${n0(k.porT[t])}</b></div>`).join('')}
   ${k.retT?`<div class="hint">Principal ${n0(k.folhas)} folhas × ${k.encT} = ${n0(k.folhas*k.encT)} · Retalho ${n0(k.fret)} × ${k.retT} = ${n0(k.retalho)}</div>`:''}</div>
   <button class="btn" onclick="salvaFol()">${FOL.cont?'Finalizar contagem':'Salvar folhas'}</button>`}
-function salvaFol(){const F=FOL,c=corteDe(F.id);acao('set',{tab:'cortes',id:F.id,campo:'cores',valor:F.cores},false);
+function salvaFol(){somaRl();const F=FOL,c=corteDe(F.id);acao('set',{tab:'cortes',id:F.id,campo:'cores',valor:F.cores},false);
   if(F.cont&&!etSt(c,'contagem').ok)acao('push',{tab:'cortes',id:F.id,campo:'log',item:{id:uid(),e:'contagem',t:'f',em:new Date().toISOString(),por:D.user.nome}},false);close_();setTimeout(()=>F.cont&&!etSt(corteDe(F.id),'embalagem').ok?fEmb(F.id):detCorte(F.id),60)}
 let OC=null;
 function fOcorr(id){OC={id,desc:'',fotos:[]};open_(htmlOc())}
