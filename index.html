@@ -295,7 +295,7 @@ function getStore(k){try{return localStorage.getItem(k)}catch(e){return null}}
 function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)}
 function loading(on,txt){let e=$('#ld');if(on&&!e){e=document.createElement('div');e.id='ld';e.className='load';document.body.appendChild(e)}if(e&&on)e.textContent=txt||'Carregando…';if(!on&&e)e.remove()}
 
-const ETAPAS=[['descanso','Descanso do tecido'],['infesto','Enfesto'],['corte','Corte'],['embalagem','Embalagem'],['contagem','Contagem de papagaio']];
+const ETAPAS=[['descanso','Descanso do tecido'],['infesto','Enfesto'],['corte','Corte'],['contagem','Contagem de papagaio'],['embalagem','Embalagem']];
 const TIMED={descanso:1,infesto:1,corte:1};
 const ETN=Object.fromEntries(ETAPAS);
 const CORES={Preto:'#141414',Marrom:'#6b4226',Branco:'#f4f4f2',Marfim:'#efe6cf',Marinho:'#1f2d5a',Azul:'#2b4c9b',Rubro:'#8e1b1b',Rubi:'#9b1240',Hera:'#2f5d3a',Amarelo:'#e3c13b',Frozen:'#a9d3e6'};
@@ -513,7 +513,9 @@ function ordena(L){return L.slice().sort((a,b)=>(b.data||'').localeCompare(a.dat
 
 /* ============ VIEW: HOJE ============ */
 function cardCorte(c,btn=true){const k=calc(c),s=status(c),cl=cliDe(c.cli),p=proxima(c);
-  let b='';if(btn&&!c.retirado){if(pendOc(c).length)b='';else if(p)b=`<button class="btn sm ${p.t==='f'?'':'sec'}" onclick="event.stopPropagation();marca('${c.id}','${p.e}','${p.t}')">${esc(rotEt(p.e,p.t))}</button>`;
+  let b='';if(btn&&!c.retirado){if(pendOc(c).length)b='';else if(p){b=`<button class="btn sm ${p.t==='f'?'':'sec'}" onclick="event.stopPropagation();marca('${c.id}','${p.e}','${p.t}')">${esc(rotEt(p.e,p.t))}</button>`;
+      /* o cortador tira o papagaio no início do corte e a equipe já conta enquanto ele corta */
+      if(p.e==='corte'&&p.t==='f'&&!etSt(c,'contagem').ok)b=`<span class="row" style="gap:6px"><button class="btn sm sec" onclick="event.stopPropagation();marca('${c.id}','contagem','i')">Contar papagaios</button>${b}</span>`}
     else b=`<button class="btn sm sec" onclick="event.stopPropagation();retirar('${c.id}')">Retirado</button>`}
   const saldo=ADM()&&k.saldo>0.01&&k.valor>0?`<span class="pill ${c.retirado?'bad':'pe'}">a receber ${brl(k.saldo)}</span>`:'';
   return`<div class="item" onclick="detCorte('${c.id}')"><div class="row sp"><b>${esc(c.cod)} · ${esc(cl.nome)}</b><span class="pill ${s.k}">${esc(s.t)}</span></div>
@@ -559,7 +561,7 @@ async function desfaz(id,e,sem){const c=corteDe(id);if(!c)return;const st=etSt(c
   const sb=$('#snk');sb&&sb.remove();
   acao('push',{tab:'cortes',id,campo:'log',item:{id:uid(),e,t:'x',em:new Date().toISOString(),por:D.user.nome}},false);toast('Desfeito')}
 function snackDesf(id,e,txt){let b=$('#snk');b&&b.remove();b=document.createElement('div');b.id='snk';b.innerHTML=`<span>${esc(txt)}</span><button onclick="desfaz('${id}','${e}',1)">Desfazer</button>`;document.body.appendChild(b);clearTimeout(window._snk);window._snk=setTimeout(()=>{const x=$('#snk');x&&x.remove()},7000)}
-function rotEt(e,t){if(e==='embalagem')return'Embalar';if(e==='contagem')return'Contar folhas';return(t==='f'?'Finalizar ':'Iniciar ')+ETN[e].split(' ')[0].toLowerCase()}
+function rotEt(e,t){if(e==='embalagem')return'Embalar';if(e==='contagem')return'Contar papagaios';return(t==='f'?'Finalizar ':'Iniciar ')+ETN[e].split(' ')[0].toLowerCase()}
 async function pular(id,e){if(!await pergunta(`Marcar "${ETN[e]}" como feito (sem horário)?`))return;const em=new Date().toISOString();
   acao('push',{tab:'cortes',id,campo:'log',item:{id:uid(),e,t:'f',em,por:D.user.nome,pulo:1}},false)}
 async function retirar(id){const c=corteDe(id),k=calc(c);if(!c.retirado&&k.saldo>0.01&&!await pergunta(`${c.cod} ainda deve ${brl(k.saldo)}. Marcar como retirado mesmo assim?`))return;acao('set',{tab:'cortes',id,campo:'retirado',valor:c.retirado?'':hoje()},false)}
@@ -611,7 +613,7 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
   // embalagem
   {const P=pk(c);if(P.n||etSt(c,'embalagem').ok){h+=`<h3>Embalagem</h3><div class="grid2"><div class="st"><span class="k">Packs por volume</span><b>${P.n||'—'}</b></div><div class="st"><span class="k">Volumes</span><b>${P.vol||k.sacos.length||'—'}</b></div></div>`;
    if(k.sacos.length)h+=`<table style="margin-top:8px"><tr><th>Volume</th><th>Tamanho</th><th>Packs</th><th>Peças</th></tr>${k.sacos.map(s=>`<tr><td>${s.n}</td><td>${esc(s.tam)}${s.ret?' <span class="pill">retalho</span>':''}</td><td>${s.packs}</td><td>${s.folhas?n0(s.pecas):'—'}</td></tr>`).join('')}</table>
-    <button class="btn sec" onclick="etiquetas('${id}')">Imprimir etiquetas dos volumes</button>`;
+    ${etSt(c,'contagem').ok?`<button class="btn sec" onclick="etiquetas('${id}')">Imprimir etiquetas dos volumes</button>`:'<div class="hint">As etiquetas saem depois da contagem de papagaio.</div>'}`;
    h+=`<button class="btn sec" onclick="fEmb('${id}')">Corrigir embalagem</button>`}}
   // pagamento
   if(adm&&!k.interno){h+=`<h3>Pagamento</h3><div class="mut" style="font-size:13px">${n0(k.total)} peças × ${brl(k.preco)} = <b class="acc">${brl(k.valor)}</b></div>`
@@ -634,9 +636,14 @@ function htmlEmb(){const c=corteDe(EMB.id),n=EMB.n||0,k=embCalc();
   if(!n)return h+`<div class="hint" style="margin-top:10px">Toque no número e as etiquetas aparecem prontas para imprimir.</div>`;
   if(!k.sacos.length)return h+`<div class="hint" style="margin-top:12px">Para montar as etiquetas falta preencher os encaixes do risco.</div><button class="btn" onclick="fCorte('${EMB.id}')">Preencher o risco</button>`;
   const S=k.sacos;
+  /* etiqueta só sai depois da contagem de papagaio: assim nunca vai etiqueta sem folhas e peças para o volume */
+  if(!etSt(c,'contagem').ok)return h+`<div class="st" style="margin-top:14px"><span class="k">${n} pack${n>1?'s':''} por volume</span><b>${S.length} volume${S.length>1?'s':''}</b></div>
+  <div class="hint" style="margin-top:10px">As etiquetas só saem depois da contagem de papagaio, já com folhas e peças.</div>
+  <button class="btn" style="margin-top:10px" onclick="embGrava();close_();setTimeout(()=>fFolhas('${EMB.id}',1),60)">Contar papagaios agora</button>
+  <button class="btn sec" onclick="embGrava();close_()">Guardar e contar depois</button>`;
   h+=`<div class="st" style="margin-top:14px"><span class="k">${n} pack${n>1?'s':''} por volume</span><b>${S.length} volume${S.length>1?'s':''} · ${S.length} etiqueta${S.length>1?'s':''}</b></div>
   <button class="btn" style="margin-top:10px" onclick="embImprime()">🖨 Imprimir ${S.length} etiqueta${S.length>1?'s':''} (10x15)</button>
-  ${k.folhas?'':'<div class="hint" style="margin-top:8px">As folhas e as peças saem em branco na etiqueta. Elas são lançadas na contagem dos papagaios, a última etapa.</div>'}<table style="margin-top:8px"><tr><th>Volume</th><th>Tam.</th><th>Packs</th><th>Peças</th></tr>${S.map(s=>`<tr><td>${s.n}</td><td>${esc(s.tam)}${s.ret?' <span class="pill">retalho</span>':''}</td><td>${s.packs}</td><td>${s.folhas?n0(s.pecas):'—'}</td></tr>`).join('')}</table>
+  ${k.folhas?'':'<div class="hint" style="margin-top:8px">As folhas e as peças saem em branco na etiqueta. Para sair tudo preenchido, conte os papagaios antes de embalar.</div>'}<table style="margin-top:8px"><tr><th>Volume</th><th>Tam.</th><th>Packs</th><th>Peças</th></tr>${S.map(s=>`<tr><td>${s.n}</td><td>${esc(s.tam)}${s.ret?' <span class="pill">retalho</span>':''}</td><td>${s.packs}</td><td>${s.folhas?n0(s.pecas):'—'}</td></tr>`).join('')}</table>
   <button class="btn sec" onclick="salvaEmb()">Finalizar embalagem</button>`;
   return h}
 function n6(){return EMB.n>5?EMB.n:6}
@@ -761,7 +768,7 @@ function htmlFolhas(){const c=corteDe(FOL.id),k=calc(Object.assign({},c,{cores:F
   ${k.retT?`<div class="hint">Principal ${n0(k.folhas)} folhas × ${k.encT} = ${n0(k.folhas*k.encT)} · Retalho ${n0(k.fret)} × ${k.retT} = ${n0(k.retalho)}</div>`:''}</div>
   <button class="btn" onclick="salvaFol()">${FOL.cont?'Finalizar contagem':'Salvar folhas'}</button>`}
 function salvaFol(){const F=FOL,c=corteDe(F.id);acao('set',{tab:'cortes',id:F.id,campo:'cores',valor:F.cores},false);
-  if(F.cont&&!etSt(c,'contagem').ok)acao('push',{tab:'cortes',id:F.id,campo:'log',item:{id:uid(),e:'contagem',t:'f',em:new Date().toISOString(),por:D.user.nome}},false);close_();setTimeout(()=>detCorte(F.id),60)}
+  if(F.cont&&!etSt(c,'contagem').ok)acao('push',{tab:'cortes',id:F.id,campo:'log',item:{id:uid(),e:'contagem',t:'f',em:new Date().toISOString(),por:D.user.nome}},false);close_();setTimeout(()=>F.cont&&!etSt(corteDe(F.id),'embalagem').ok?fEmb(F.id):detCorte(F.id),60)}
 let OC=null;
 function fOcorr(id){OC={id,desc:'',fotos:[]};open_(htmlOc())}
 function htmlOc(){return`<h2>Ocorrência no tecido</h2><div class="mut">Sujeira, estria, mancha… O corte fica parado até o cliente autorizar.</div>
@@ -870,7 +877,7 @@ function entregaPDF(file,titulo){PDFF=file;const old=$('#pdfSheet');if(old)old.r
     try{await navigator.share({files:[PDFF],title:PDFF.name})}catch(e){if(e.name==='InvalidStateError'||e.name==='NotAllowedError')abrePDF(PDFF);else if(e.name!=='AbortError')toast('Não deu para compartilhar: '+e.message)}finally{clearTimeout(t);SHARE_ON=false}};
   $('#pdfB').onclick=()=>abrePDF(PDFF)}
 
-async function etiquetas(id,n){const c0=corteDe(id),c=n?Object.assign({},c0,{packs:{n,vol:0}}):c0,k=calc(c),cl=cliDe(c.cli);loading(true,'Gerando etiquetas…');try{
+async function etiquetas(id,n){if(!etSt(corteDe(id),'contagem').ok)return toast('Conte os papagaios antes de imprimir as etiquetas');const c0=corteDe(id),c=n?Object.assign({},c0,{packs:{n,vol:0}}):c0,k=calc(c),cl=cliDe(c.cli);loading(true,'Gerando etiquetas…');try{
   // etiqueta térmica 10x15 cm (100x150 mm, em pé): 1 saco por página, só preto
   const J=await libPDF(),doc=new J({unit:'mm',format:[100,150],orientation:'portrait'}),W=100,m=6,N=k.sacos.length;
   k.sacos.forEach((s,i)=>{if(i)doc.addPage([100,150],'portrait');doc.setTextColor(0);doc.setDrawColor(0);doc.setLineWidth(.6);
