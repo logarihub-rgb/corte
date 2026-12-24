@@ -1026,6 +1026,14 @@ function enviaLink(id){const c=cliDe(id);if(!c||!c.chave)return;location.href='h
 async function copiaLink(id){const c=cliDe(id);try{await navigator.clipboard.writeText(linkPortal(c));toast('Link copiado')}catch(e){prompt('Copie o link:',linkPortal(c))}}
 function geraLink(id){const c=cliDe(id);if(!c)return;const rec=Object.assign({},c,{chave:chave()});acao('put',{tab:'clientes',rec})}
 /* ============ CAIXA (só sócios) ============ */
+
+/* aluguel fixo do espaço (Manuel e o lado da Sandy pagam metade cada): vira custo por dia útil, de segunda a sexta */
+const alugMes=()=>{const v=((D&&D.config)||{}).aluguel;return v==null||v===''?6000:(+v||0)};
+const dProx=d=>dstr(new Date(new Date(d+'T12:00').getTime()+864e5));
+function diasUteis(y,m){let n=0;for(let d=1;d<=new Date(y,m,0).getDate();d++){const w=new Date(y,m-1,d).getDay();if(w&&w<6)n++}return n}
+function alugDia(d){const w=new Date(d+'T12:00').getDay();if(!w||w===6)return 0;const ini=((D&&D.config)||{}).alugIni;if(ini&&d<ini)return 0;return alugMes()/diasUteis(+d.slice(0,4),+d.slice(5,7))}
+function alugFaixa(a,b){let s=0;for(let d=a;d<=b;d=dProx(d))s+=alugDia(d);return s}
+function alugDias(a,b){let n=0;for(let d=a;d<=b;d=dProx(d))if(alugDia(d))n++;return n}
 let CX={m:'semana',ref:hoje()};
 function faixa(){const d=new Date(CX.ref+'T12:00');if(CX.m==='dia')return[CX.ref,CX.ref];
   if(CX.m==='semana'){const w=(d.getDay()+6)%7,a=new Date(d);a.setDate(d.getDate()-w);const b=new Date(a);b.setDate(a.getDate()+6);return[dstr(a),dstr(b)]}
@@ -1034,9 +1042,9 @@ function anda(n){const d=new Date(CX.ref+'T12:00');if(CX.m==='dia')d.setDate(d.g
 function vCaixa(){const[a,b]=faixa(),inR=d=>d&&d>=a&&d<=b,cfg=D.config;
   const pags=[];D.cortes.forEach(c=>(c.pags||[]).forEach(p=>{if(inR(p.data))pags.push(Object.assign({cod:c.cod,cli:cliDe(c.cli).nome,cid:c.id},p))}));
   const des=(D.despesas||[]).filter(x=>inR(x.data)&&!ehInv(x)),fat=D.cortes.filter(c=>inR(c.data)),kf=fat.map(calc),vi=kf.filter(k=>k.interno).reduce((s,k)=>s+k.valor,0);
-  const rec=pags.reduce((s,p)=>s+(+p.valor||0),0),dsp=des.reduce((s,x)=>s+(+x.valor||0),0),res=rec-dsp;
+  const alg=alugFaixa(a,b),rec=pags.reduce((s,p)=>s+(+p.valor||0),0),dsp=des.reduce((s,x)=>s+(+x.valor||0),0)+alg,res=rec-dsp;
   const titulo=CX.m==='dia'?dbrY(a):CX.m==='semana'?dbr(a)+' a '+dbr(b):['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'][+a.slice(5,7)-1]+' '+a.slice(0,4);
-  const dias={};pags.forEach(p=>{(dias[p.data]=dias[p.data]||{r:0,d:0}).r+=+p.valor||0});des.forEach(x=>{(dias[x.data]=dias[x.data]||{r:0,d:0}).d+=+x.valor||0});
+  const dias={};pags.forEach(p=>{(dias[p.data]=dias[p.data]||{r:0,d:0}).r+=+p.valor||0});des.forEach(x=>{(dias[x.data]=dias[x.data]||{r:0,d:0}).d+=+x.valor||0});for(let d=a;d<=b;d=dProx(d)){const v=alugDia(d);if(v&&(dias[d]||d<=hoje()))(dias[d]=dias[d]||{r:0,d:0}).d+=v}
   const ar=D.cortes.map(c=>({c,k:calc(c)})).filter(x=>x.k.saldo>0.01&&x.k.valor>0).sort((p,q)=>(p.c.data||'').localeCompare(q.c.data||''));
   return`<div class="chips" aria-label="Ir para">${[['cx-rec','A receber'],['cx-pag','Recebimentos'],['cx-desp','Despesas'],['cx-aj','Ajustes do corte']].map(([i,n])=>`<button onclick="irA('caixa','${i}')">${n} ↓</button>`).join('')}</div>
   <div class="chips">${[['dia','Dia'],['semana','Semana'],['mes','Mês']].map(([k,n])=>`<button class="${CX.m===k?'on':''}" onclick="CX.m='${k}';render()">${n}</button>`).join('')}</div>
@@ -1049,7 +1057,7 @@ function vCaixa(){const[a,b]=faixa(),inR=d=>d&&d>=a&&d<=b,cfg=D.config;
   ${CX.m!=='dia'&&Object.keys(dias).length?(()=>{const ds=[];for(let d=a;d<=b&&ds.length<62;d=dstr(new Date(new Date(d+'T12:00').getTime()+864e5)))ds.push(d);return`<div class="card"><div class="row sp"><span class="k">Recebido por dia</span><span class="mut" style="font-size:11.5px">toque numa barra</span></div>${lgBarras(ds.map(d=>Math.round((dias[d]||{r:0}).r)),{lab:i=>CX.m==='semana'?DSF[new Date(ds[i]+'T12:00').getDay()]:dbr(ds[i]).slice(0,5),tit:i=>dbr(ds[i])+(dias[ds[i]]&&dias[ds[i]].d?' · despesas '+brl(dias[ds[i]].d):''),fmt:v=>brl(v),fmtCurto:v=>v>=1000?(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+'k':n0(v),fd:i=>!util(new Date(ds[i]+'T12:00'))})}<details class="lgdet"><summary>Ver dia a dia ›</summary><table><tr><th>Dia</th><th>Recebido</th><th>Despesas</th><th>Resultado</th></tr>${Object.keys(dias).sort().map(d=>`<tr onclick="CX.m='dia';CX.ref='${d}';render()"><td>${dbr(d)}</td><td>${brl(dias[d].r)}</td><td>${brl(dias[d].d)}</td><td><b>${brl(dias[d].r-dias[d].d)}</b></td></tr>`).join('')}</table></details></div>`})():''}
   <div class="grid2"><button class="btn" onclick="fEquipe()">Equipe do dia</button><button class="btn sec" onclick="fDespesa()">Outra despesa</button></div>
   <div class="k" id="cx-pag" style="margin:16px 0 6px">Recebimentos</div>${pags.length?pags.sort((p,q)=>q.data.localeCompare(p.data)).map(p=>`<div class="lin" onclick="detCorte('${p.cid}')"><span>${dbr(p.data)} · ${esc(p.cod)} · ${esc(p.cli)} <span class="mut">${esc(p.forma||'')}</span></span><b>${brl(p.valor)}</b></div>`).join(''):'<div class="mut">Nenhum</div>'}
-  <div class="k" id="cx-desp" style="margin:16px 0 6px">Despesas</div>${des.length?des.sort((p,q)=>q.data.localeCompare(p.data)).map(x=>`<div class="lin" onclick="fDespesa('${x.id}')"><span>${dbr(x.data)} · ${ehEq(x)&&x.desc?esc(x.desc):esc(x.tipo)+(x.desc?' · '+esc(x.desc):'')} <span class="pill ${x.pagou?'':'warn'}">${x.pagou?'pagou '+esc(nmPag(x.pagou)):'quem pagou?'}</span></span><span class="row"><b>${brl(x.valor)}</b><button class="x" onclick="event.stopPropagation();(async()=>{if(await pergunta('Apagar despesa?'))acao('del',{tab:'despesas',id:'${x.id}'},false)})()">×</button></span></div>`).join(''):'<div class="mut">Nenhuma</div>'}
+  <div class="k" id="cx-desp" style="margin:16px 0 6px">Despesas</div>${alg?`<div class="lin" style="cursor:default"><span>Aluguel fixo · ${brl(alugMes()/diasUteis(+a.slice(0,4),+a.slice(5,7)))}/dia × ${alugDias(a,b)} dia${alugDias(a,b)>1?'s':''} <span class="pill">metade cada</span></span><b>${brl(alg)}</b></div>`:''}${des.length?des.sort((p,q)=>q.data.localeCompare(p.data)).map(x=>`<div class="lin" onclick="fDespesa('${x.id}')"><span>${dbr(x.data)} · ${ehEq(x)&&x.desc?esc(x.desc):esc(x.tipo)+(x.desc?' · '+esc(x.desc):'')} <span class="pill ${x.pagou?'':'warn'}">${x.pagou?'pagou '+esc(nmPag(x.pagou)):'quem pagou?'}</span></span><span class="row"><b>${brl(x.valor)}</b><button class="x" onclick="event.stopPropagation();(async()=>{if(await pergunta('Apagar despesa?'))acao('del',{tab:'despesas',id:'${x.id}'},false)})()">×</button></span></div>`).join(''):'<div class="mut">Nenhuma</div>'}
   <div class="k" id="cx-rec" style="margin:16px 0 6px">A receber (todos os cortes)</div>${ar.length?ar.map(x=>`<div class="lin" onclick="detCorte('${x.c.id}')"><span>${esc(x.c.cod)} · ${esc(cliDe(x.c.cli).nome)} <span class="pill ${x.c.retirado?'bad':'pe'}">${x.c.retirado?'retirado':status(x.c).t}</span></span><b>${brl(x.k.saldo)}</b></div>`).join(''):'<div class="mut">Tudo recebido</div>'}
   <h3 id="cx-aj" style="margin:22px 0 6px;font:700 13px var(--serif);color:var(--acc);letter-spacing:1px">AJUSTES DO CORTE</h3>
   <div class="card"><div class="grid2">  <div><label style="margin-top:0">Preço padrão/pç</label><input inputmode="decimal" value="${m2(cfg.preco??0.4)}" onchange="acao('cfg',{k:'preco',v:num(this.value)},false)"></div>
@@ -1109,19 +1117,21 @@ function vFinanceiro(){if(!ADM())return'<div class="empty">Só os sócios veem e
   if(!FN.ini&&D){FN.ini=1;const h=hoje(),d=fnDia();if(d&&+h.slice(8,10)>d){const t=new Date(+h.slice(0,4),+h.slice(5,7),1);FN.ref=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')}}
   const cfg=D.config||{},nS=esc(cfg.socio||'Sócio'),[pa,pb]=fnFaixa(),inM=d=>d&&d>=pa&&d<=pb,M=FN.ref,hj=hoje(),dF=fnDia();
   const titulo=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'][+M.slice(5,7)-1]+' '+M.slice(0,4);
-  const des=(D.despesas||[]).filter(x=>inM(x.data)&&!ehInv(x)),fat=D.cortes.filter(c=>inM(c.data)),kf=fat.map(calc),dsp=des.reduce((s,x)=>s+(+x.valor||0),0);
+  const des=(D.despesas||[]).filter(x=>inM(x.data)&&!ehInv(x)),fat=D.cortes.filter(c=>inM(c.data)),kf=fat.map(calc),AL=alugFaixa(pa,pb),dsp=des.reduce((s,x)=>s+(+x.valor||0),0)+AL;
   const dono=c=>{const n=nrm2((cliDe(c.cli)||{}).nome);return n==='logari'?'m':n==='sandy'?'s':''};
   const pc={c:0,m:0,s:0};let F=0;fat.forEach((c,i)=>{const k=kf[i],d=dono(c);pc[d||'c']+=k.total||0;if(!d)F+=k.valor||0});
   const P=pc.c+pc.m+pc.s,cpp=P?dsp/P:0,cC=pc.c*cpp,L=F-cC,parM=pc.m*cpp+cC/2,parS=pc.s*cpp+cC/2;
-  const pm=des.filter(x=>x.pagou==='m').reduce((s,x)=>s+(+x.valor||0),0),ps=des.filter(x=>x.pagou==='s').reduce((s,x)=>s+(+x.valor||0),0),sq=dsp-pm-ps,dif=pm-parM;
+  const pm=des.filter(x=>x.pagou==='m').reduce((s,x)=>s+(+x.valor||0),0)+AL/2,ps=des.filter(x=>x.pagou==='s').reduce((s,x)=>s+(+x.valor||0),0)+AL/2,sq=dsp-pm-ps,dif=pm-parM;
   const pmed=pc.c?F/pc.c:0,mg=pmed-cpp;
-  const gr={};des.forEach(x=>{const k=ehEq(x)?'Equipe do dia':(x.tipo||'Outros');gr[k]=(gr[k]||0)+(+x.valor||0)});
+  const gr={};if(AL)gr['Aluguel fixo']=AL;des.forEach(x=>{const k=ehEq(x)?'Equipe do dia':(x.tipo||'Outros');gr[k]=(gr[k]||0)+(+x.valor||0)});
   const ln=(a,b,f)=>`<div class="lin" style="cursor:default${f?';font-weight:700':''}"><span>${a}</span><b>${b}</b></div>`;
 
   return`<h2 style="margin:4px 0 2px">Financeiro</h2><div class="mut" style="margin-bottom:10px">Só os sócios veem. A conta é fechada uma vez por mês.</div>
   <div class="chips" aria-label="Ir para">${[['fn-custo','Custo da peça'],['fn-cortes','Por corte'],['cx-fech','Acerto'],['cx-inv','Investimentos']].map(([i,n])=>`<button onclick="irA('financeiro','${i}')">${n} ↓</button>`).join('')}</div>
   <div class="row sp" style="margin-bottom:4px"><button class="btn sm sec" onclick="fnAnda(-1)">‹</button><div style="text-align:center"><b class="mid">${titulo}</b><div class="mut" style="font-size:12px">${dbrY(pa)} a ${dbrY(pb)}</div></div><button class="btn sm sec" onclick="fnAnda(1)">›</button></div>
   <div class="card" style="padding:10px 12px;margin-bottom:10px;border-color:${hj===pb?'var(--acc)':'transparent'}"><b>${hj<pb?`Fecha em ${dbrY(pb)}. Até lá os números ainda mudam.`:hj===pb?'Hoje é o dia do fechamento. Confira e faça o acerto.':`Fechado em ${dbrY(pb)}.`}</b>
+   <div class="row sp" style="margin-top:8px"><span class="mut">Aluguel fixo por mês</span><input inputmode="decimal" style="width:120px;text-align:right" value="${m2(alugMes())}" onchange="acao('cfg',{k:'aluguel',v:num(this.value)},false)"></div>
+   <div class="hint" style="margin-top:4px">Metade de cada lado. Entra como custo de segunda a sexta (${brl(alugMes()/diasUteis(+pb.slice(0,4),+pb.slice(5,7)))} por dia neste mês). Não lance o aluguel como despesa.</div>
    <div class="row sp" style="margin-top:8px"><span class="mut">Dia do fechamento</span><select style="width:auto" onchange="acao('cfg',{k:'diaFech',v:+this.value},false)">${[0,...Array.from({length:28},(_,i)=>i+1)].map(n=>`<option value="${n}" ${n===dF?'selected':''}>${n?'Todo dia '+n:'Último dia do mês'}</option>`).join('')}</select></div></div>
   <div class="card" id="fn-custo"><div class="k">Preço de custo da peça</div><div class="big" style="color:var(--acc)">${P?r3(cpp):'—'}</div>
    <div class="hint">Despesas do mês ${brl(dsp)} ÷ ${n0(P)} peças cortadas</div>
