@@ -590,7 +590,7 @@ function novoMini(pid){const p=corteDe(pid);if(!p)return;const n=filhos(pid).len
 function detCorte(id){open_(htmlCorte(id),()=>{if(corteDe(id))reopen(htmlCorte(id));else close_()});carregaFotos(id)}
 function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cliDe(c.cli),s=status(c),adm=ADM();
   let h=`<div class="row sp"><h2>${esc(c.cod)} · ${esc(cl.nome)}</h2><span class="pill ${s.k}">${esc(s.t)}</span></div>
-  ${c.pai&&corteDe(c.pai)?`<div class="mut">Mini corte com o retalho do <button class="lnk" onclick="detCorte('${c.pai}')">${esc(corteDe(c.pai).cod)}</button></div>`:''}<div class="mut">${esc(c.modelo||'')}${c.ref?' · risco '+esc(c.ref):''} · ${dbrY(c.data)}${c.retirado?' · retirado '+dbr(c.retirado):''}</div>${c.compra?`<div class="mut" style="margin-top:2px">Tecido da compra <b style="color:var(--ink)">${esc(c.compra)}</b>${naoPago(c)?' · <span style="color:var(--warn)">'+(livreHoje()?'falta pagar, corte liberado hoje':'corte não autorizado, falta pagar')+'</span>':''}</div>`:''}
+  ${c.pai&&corteDe(c.pai)?`<div class="mut">Retalho do <button class="lnk" onclick="detCorte('${c.pai}')">${esc(corteDe(c.pai).cod)}</button></div>`:''}<div class="mut">${esc(c.modelo||'')}${c.ref?' · risco '+esc(c.ref):''} · ${dbrY(c.data)}${c.retirado?' · retirado '+dbr(c.retirado):''}</div>${c.compra?`<div class="mut" style="margin-top:2px">Tecido da compra <b style="color:var(--ink)">${esc(c.compra)}</b>${naoPago(c)?' · <span style="color:var(--warn)">'+(livreHoje()?'falta pagar, corte liberado hoje':'corte não autorizado, falta pagar')+'</span>':''}</div>`:''}
   <div class="grid3" style="margin-top:12px"><div class="st"><span class="k">Peças</span><b>${n0(k.total)}</b></div><div class="st"><span class="k">Folhas</span><b>${n0(k.folhas)}</b></div><div class="st"><span class="k">Rolos</span><b>${n0(k.rolos)}</b></div></div>`;
   if(adm&&k.interno)h+=`<div class="st" style="margin-top:8px"><span class="k">Este seria o valor do corte</span><b style="font-size:17px">${brl(k.valor)}</b><div class="mut" style="font-size:12px">Não cobra por peça: a despesa é dividida entre Manuel e Sandy</div></div>`;
   else if(adm)h+=`<div class="grid3" style="margin-top:8px"><div class="st"><span class="k">Valor</span><b style="font-size:17px">${brl(k.valor)}</b></div><div class="st"><span class="k">Pago</span><b style="font-size:17px">${brl(k.pago)}</b></div><div class="st"><span class="k">Saldo</span><b style="font-size:17px;color:${k.saldo>0.01?'var(--warn)':'var(--ok)'}">${brl(k.saldo)}</b></div></div>`;
@@ -642,7 +642,7 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
   if(adm&&!k.interno){h+=`<h3>Pagamento</h3><div class="mut" style="font-size:13px">${n0(k.total)} peças × ${brl(k.preco)} = <b class="acc">${brl(k.valor)}</b></div>`
     +((c.pags||[]).length?`<table style="margin-top:6px">${c.pags.map(p=>`<tr><td>${dbr(p.data)} · ${esc(p.forma||'')}</td><td>${brl(p.valor)} <button class="x" onclick="rmPag('${id}','${p.id}')">×</button></td></tr>`).join('')}</table>`:'')
     +(k.saldo>0.01?`<button class="btn" onclick="fPag('${id}')">Registrar pagamento</button><button class="btn wa" onclick="cobrar('${id}')">Cobrar no WhatsApp com o PDF</button>`:'')}
-  if(!c.pai){const fl=filhos(id);h+=`<h3>Mini cortes com o retalho</h3>${fl.map(x=>cardCorte(x,false)).join('')}<button class="btn sec" onclick="novoMini('${id}')">+ Mini corte com o retalho</button><div class="hint">Outro modelo ou outras cores com a sobra deste corte. Cada mini corte tem papagaio, etiquetas e PDF próprios.</div>`}
+  if(!c.pai){const fl=filhos(id);h+=`<h3>Retalhos</h3>${fl.map(x=>cardCorte(x,false)).join('')}<button class="btn sec" onclick="novoMini('${id}')">+ Retalho</button><div class="hint">Outro modelo, outros tamanhos e qualquer cor, com a sobra deste corte. Cada retalho tem papagaio, etiquetas e PDF próprios.</div>`}
   h+=`<h3>Cliente</h3><button class="btn wa" onclick="enviaPDF('${id}')">Enviar PDF para ${esc((cl.nome||'o cliente').split(' ')[0])}</button>`;
   h+=`<button class="btn sec" onclick="retirar('${id}')">${c.retirado?'Desfazer retirada':'Marcar como retirado'}</button>
     <button class="btn sec" onclick="fCorte('${id}')">Editar corte</button>${adm?`<button class="btn bad" onclick="excluiCorte('${id}')">Excluir corte</button>`:''}`;
@@ -699,7 +699,7 @@ function fCorte(id){const c=id?corteDe(id):null,cfg=D.config;
   open_(htmlForm());carregaFotos()}
 function htmlForm(){const F=FORM,adm=ADM(),k=calc(Object.assign({},F,{enc:pick(F.enc),ret:F._ret?pick(F.ret):{}}));
   const cls=(D.clientes||[]).slice().sort((a,b)=>a.nome.localeCompare(b.nome));
-  return`<h2>${F.pai?(F._novo?'Novo mini corte':'Editar mini corte'):F._novo?'Novo corte':'Editar '+esc(F.cod)}</h2><div class="mut">${esc(F.cod)}${F.pai&&corteDe(F.pai)?' · retalho do '+esc(corteDe(F.pai).cod)+'. Escolha o modelo, os encaixes e as cores que vão no retalho. Rolos pode ficar 0.':''}</div>
+  return`<h2>${F.pai?(F._novo?'Novo retalho':'Editar retalho'):F._novo?'Novo corte':'Editar '+esc(F.cod)}</h2><div class="mut">${esc(F.cod)}${F.pai&&corteDe(F.pai)?' · retalho do '+esc(corteDe(F.pai).cod)+'. Escolha o modelo, os tamanhos e as cores do retalho (pode ser cor que não estava no enfesto). Rolos pode ficar 0.':''}</div>
   <label>Cliente</label><select ${!adm&&!F._novo?'disabled':''} onchange="FORM.cli=this.value;if(this.value!=='__novo'){const c=cliDe(this.value);if(c.preco!=null&&FORM._novo)FORM.preco=c.preco}reopen(htmlForm())">
     <option value="">Escolha…</option>${cls.map(c=>`<option value="${c.id}" ${F.cli===c.id?'selected':''}>${esc(c.nome)}</option>`).join('')}${adm?`<option value="__novo" ${F.cli==='__novo'?'selected':''}>+ Novo cliente</option>`:''}</select>
   ${F.cli==='__novo'?`<label>Nome do novo cliente</label><input value="${esc(F._nnome||'')}" oninput="FORM._nnome=this.value">`:''}
@@ -840,7 +840,7 @@ const filhos=id=>(D.cortes||[]).filter(x=>x.pai===id).sort((a,b)=>(a.cod||'').lo
 function cliLink(cl){if(!cl.chave&&ADM()){const rec=Object.assign({},cl,{chave:chave()});acao('put',{tab:'clientes',rec},false);return rec}return cl}
 async function enviaPDF(id,cobra){const c=corteDe(id);if(!c)return;const cl=cliLink(cliDe(c.cli)),L=[c,...filhos(id)],fs=[];
   for(const x of L){const f=await pdfCliente(x.id,x,1);if(!f)return;fs.push(f)}
-  const nm=cl.nome&&cl.nome!=='?'?' '+cl.nome.split(' ')[0]:'',mod=c.modelo?' ('+c.modelo+')':'',mini=L.length>1?' e '+(L.length>2?'os '+(L.length-1)+' mini cortes':'o mini corte'):'';
+  const nm=cl.nome&&cl.nome!=='?'?' '+cl.nome.split(' ')[0]:'',mod=c.modelo?' ('+c.modelo+')':'',mini=L.length>1?' e '+(L.length>2?'os '+(L.length-1)+' retalhos':'o retalho'):'';
   let t;if(cobra){const K=L.map(calc),sal=K.reduce((s,k)=>s+k.saldo,0),pc=K.reduce((s,k)=>s+k.total,0),pg=K.some(k=>+k.pago>0);
     t=`Olá${nm}! Segue o PDF do corte ${c.cod}${mod}${mini}, ${n0(pc)} peças. Valor: ${brl(sal)}${pg?' (já descontado o que foi pago)':''}. Qualquer dúvida estou à disposição!`}
   else t=`Olá${nm}! Segue o PDF do seu corte ${c.cod}${mod}${mini} na Sandel.`;
