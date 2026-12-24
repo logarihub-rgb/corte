@@ -923,9 +923,37 @@ async function etiquetas(id,n){if(!etSt(corteDe(id),'contagem').ok)return toast(
     doc.setFillColor(0);doc.rect(m,132,W-2*m,13,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text('SACO '+s.n+' DE '+N,W/2,141,{align:'center'})});
   // corte sem retalho: sai também a etiqueta de retalho, para guardar as pontas e cortar depois
   if(!k.retT){if(N)doc.addPage([100,150],'portrait');desenhaRetalho(doc,c,k,cl)}
+  // por último, a etiqueta de papagaio
+  if(N||!k.retT)doc.addPage([100,150],'portrait');desenhaPapagaio(doc,c,k,cl);
   const blob=doc.output('blob');loading(false);entregaPDF(new File([blob],`Etiquetas ${c.cod}.pdf`,{type:'application/pdf'}),'Etiquetas prontas')
   }catch(e){loading(false);toast(e.message)}}
 
+/* etiqueta de papagaio: a última de todas, para grudar no papagaio com tudo do corte */
+function desenhaPapagaio(doc,c,k,cl){const W=100,m=6,L=W-2*m;doc.setTextColor(0);doc.setDrawColor(0);doc.setLineWidth(.5);
+  const T=tamsDe(c),enc=c.enc||{},ret=c.ret||{},sC=etSt(c,'corte'),sE=etSt(c,'infesto');
+  const dh=x=>x?dbr(x.em.slice(0,10)===hoje()?hoje():dstr(new Date(x.em)))+' '+hm(x.em):'—';
+  doc.setFillColor(0);doc.rect(0,0,W,12,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text('PAPAGAIO',m,8.5);doc.setFontSize(10);doc.text('SANDEL',W-m,8.5,{align:'right'});doc.setTextColor(0);
+  doc.setFontSize(26);doc.text(c.cod||'—',m,24);doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text(dbrY(c.data),W-m,24,{align:'right'});
+  doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text(doc.splitTextToSize(cl.nome||'—',L).slice(0,1),m,31);
+  doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text(doc.splitTextToSize((c.modelo||'—')+(c.ref?' · Ref. '+c.ref:''),L).slice(0,1),m,37);
+  doc.line(m,40,W-m,40);
+  doc.setFontSize(8);doc.text('RISCO',m,45);doc.setFontSize(10);
+  doc.text(`Aprov. ${c.aprov?String(c.aprov).replace('.',','):'—'}%   Compr. ${c.comp?String(c.comp).replace('.',','):'—'} m   Larg. ${c.larg?Math.round(c.larg*100):'—'} cm`,m,50);
+  doc.setFont('helvetica','bold');doc.text(doc.splitTextToSize((T.filter(t=>+enc[t]).map(t=>enc[t]+'x '+t).join(' + ')||'—')+' = '+k.encT+' por folha',L).slice(0,2),m,56);
+  let y=k.retT?62:60;if(k.retT){doc.setFont('helvetica','normal');doc.text(doc.splitTextToSize('Retalho '+(c.retComp?String(c.retComp).replace('.',',')+' m · ':'')+T.filter(t=>+ret[t]).map(t=>ret[t]+'x '+t).join(' + ')+' = '+k.retT,L).slice(0,1),m,y);y+=4}
+  doc.line(m,y,W-m,y);y+=5;
+  doc.setFont('helvetica','normal');doc.setFontSize(8);doc.text('COR',m,y);doc.text('ROLOS',56,y,{align:'right'});doc.text('FOLHAS',W-m-(k.retT?16:0),y,{align:'right'});if(k.retT)doc.text('RET.',W-m,y,{align:'right'});y+=5;
+  doc.setFontSize(10.5);const cs=k.cores.slice(0,9);cs.forEach(x=>{doc.setFont('helvetica','normal');doc.text(x.cor,m,y);doc.text(String(x.rolos||'—'),56,y,{align:'right'});doc.setFont('helvetica','bold');doc.text(n0(x.folhas),W-m-(k.retT?16:0),y,{align:'right'});if(k.retT)doc.text(n0(x.fret),W-m,y,{align:'right'});y+=5});
+  if(k.cores.length>9){doc.setFont('helvetica','normal');doc.text('+ '+(k.cores.length-9)+' cores',m,y);y+=5}
+  doc.setFont('helvetica','bold');doc.text('Total',m,y);doc.text(String(k.rolos),56,y,{align:'right'});doc.text(n0(k.folhas),W-m-(k.retT?16:0),y,{align:'right'});if(k.retT)doc.text(n0(k.fret),W-m,y,{align:'right'});y+=3;
+  doc.line(m,y,W-m,y);y+=5;
+  doc.setFont('helvetica','normal');doc.setFontSize(8);doc.text('PEÇAS POR TAMANHO',m,y);y+=5;doc.setFont('helvetica','bold');doc.setFontSize(11);
+  doc.text(doc.splitTextToSize(T.filter(t=>k.porT[t]).map(t=>t+' '+n0(k.porT[t])).join('   ')||'—',L).slice(0,2),m,y);y+=(T.length>5?10:6);
+  doc.setFontSize(13);doc.text('TOTAL '+n0(k.total)+' PEÇAS',m,y);y+=3;doc.line(m,y,W-m,y);y+=5;
+  doc.setFont('helvetica','normal');doc.setFontSize(9.5);
+  doc.text('Enfesto: '+(sE.i?hm(sE.i.em):'—')+' a '+(sE.f?hm(sE.f.em):'—'),m,y);doc.text('Corte: '+(sC.i?hm(sC.i.em):'—')+' a '+(sC.f?hm(sC.f.em):'—'),W-m,y,{align:'right'});y+=5;
+  doc.text('Cortado em '+(sC.f?dbrY(dstr(new Date(sC.f.em))):sC.i?dbrY(dstr(new Date(sC.i.em))):dbrY(c.data)),m,y);
+  if(k.sacos.length){doc.text(k.sacos.length+' volume'+(k.sacos.length>1?'s':''),W-m,y,{align:'right'})}}
 function desenhaRetalho(doc,c,k,cl){const W=100,m=6,L=W-2*m;doc.setTextColor(0);doc.setDrawColor(0);doc.setLineWidth(.6);
     // maior letra que cabe na largura
     const cabe=(t,max)=>{doc.setFontSize(max);return Math.min(max,max*L/doc.getTextWidth(t))};
