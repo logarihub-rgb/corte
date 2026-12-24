@@ -510,7 +510,7 @@ function close_(nohist){const s=$('.sheet');if(s)s.remove();SHEETFN=null}
 /* ============ HELPERS DE DADOS ============ */
 const cliDe=id=>(D.clientes||[]).find(c=>c.id===id)||{nome:'?'};
 const corteDe=id=>(D.cortes||[]).find(c=>c.id===id);
-function proxCod(){const m=(D.cortes||[]).filter(c=>/^C-/i.test(c.cod||'')).reduce((s,c)=>Math.max(s,+(String(c.cod||'').replace(/\D/g,''))||0),0);return'C-'+String(m+1).padStart(3,'0')}
+function proxCod(){const m=(D.cortes||[]).filter(c=>/^C-\d+$/i.test(c.cod||'')).reduce((s,c)=>Math.max(s,+(String(c.cod||'').replace(/\D/g,''))||0),0);return'C-'+String(m+1).padStart(3,'0')}
 function ordena(L){return L.slice().sort((a,b)=>(b.data||'').localeCompare(a.data||'')||(b.cod||'').localeCompare(a.cod||''))}
 
 /* ============ VIEW: HOJE ============ */
@@ -583,10 +583,14 @@ function rotEt(e,t){if(e==='embalagem')return'Embalar';if(e==='contagem')return'
 async function pular(id,e){if(!await pergunta(`Marcar "${ETN[e]}" como feito (sem horário)?`))return;const em=new Date().toISOString();
   acao('push',{tab:'cortes',id,campo:'log',item:{id:uid(),e,t:'f',em,por:D.user.nome,pulo:1}},false)}
 async function retirar(id){const c=corteDe(id),k=calc(c);if(!c.retirado&&k.saldo>0.01&&!await pergunta(`${c.cod} ainda deve ${brl(k.saldo)}. Marcar como retirado mesmo assim?`))return;acao('set',{tab:'cortes',id,campo:'retirado',valor:c.retirado?'':hoje()},false)}
+/* mini corte: retalho do corte (outro modelo e/ou outras cores), com papagaio próprio; o tecido já descansou junto com o corte */
+function novoMini(pid){const p=corteDe(pid);if(!p)return;const n=filhos(pid).length+1;fCorte(null);
+  Object.assign(FORM,{cli:p.cli,pai:pid,cod:p.cod+'-R'+n,data:hoje(),preco:p.preco!=null?p.preco:'',fila:(+p.fila||0)+n/100,
+    log:[{id:uid(),e:'descanso',t:'f',em:new Date().toISOString(),por:(D.user&&D.user.nome)||'',pulo:1}]});reopen(htmlForm())}
 function detCorte(id){open_(htmlCorte(id),()=>{if(corteDe(id))reopen(htmlCorte(id));else close_()});carregaFotos(id)}
 function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cliDe(c.cli),s=status(c),adm=ADM();
   let h=`<div class="row sp"><h2>${esc(c.cod)} · ${esc(cl.nome)}</h2><span class="pill ${s.k}">${esc(s.t)}</span></div>
-  <div class="mut">${esc(c.modelo||'')}${c.ref?' · risco '+esc(c.ref):''} · ${dbrY(c.data)}${c.retirado?' · retirado '+dbr(c.retirado):''}</div>${c.compra?`<div class="mut" style="margin-top:2px">Tecido da compra <b style="color:var(--ink)">${esc(c.compra)}</b>${naoPago(c)?' · <span style="color:var(--warn)">'+(livreHoje()?'falta pagar, corte liberado hoje':'corte não autorizado, falta pagar')+'</span>':''}</div>`:''}
+  ${c.pai&&corteDe(c.pai)?`<div class="mut">Mini corte com o retalho do <button class="lnk" onclick="detCorte('${c.pai}')">${esc(corteDe(c.pai).cod)}</button></div>`:''}<div class="mut">${esc(c.modelo||'')}${c.ref?' · risco '+esc(c.ref):''} · ${dbrY(c.data)}${c.retirado?' · retirado '+dbr(c.retirado):''}</div>${c.compra?`<div class="mut" style="margin-top:2px">Tecido da compra <b style="color:var(--ink)">${esc(c.compra)}</b>${naoPago(c)?' · <span style="color:var(--warn)">'+(livreHoje()?'falta pagar, corte liberado hoje':'corte não autorizado, falta pagar')+'</span>':''}</div>`:''}
   <div class="grid3" style="margin-top:12px"><div class="st"><span class="k">Peças</span><b>${n0(k.total)}</b></div><div class="st"><span class="k">Folhas</span><b>${n0(k.folhas)}</b></div><div class="st"><span class="k">Rolos</span><b>${n0(k.rolos)}</b></div></div>`;
   if(adm&&k.interno)h+=`<div class="st" style="margin-top:8px"><span class="k">Este seria o valor do corte</span><b style="font-size:17px">${brl(k.valor)}</b><div class="mut" style="font-size:12px">Não cobra por peça: a despesa é dividida entre Manuel e Sandy</div></div>`;
   else if(adm)h+=`<div class="grid3" style="margin-top:8px"><div class="st"><span class="k">Valor</span><b style="font-size:17px">${brl(k.valor)}</b></div><div class="st"><span class="k">Pago</span><b style="font-size:17px">${brl(k.pago)}</b></div><div class="st"><span class="k">Saldo</span><b style="font-size:17px;color:${k.saldo>0.01?'var(--warn)':'var(--ok)'}">${brl(k.saldo)}</b></div></div>`;
@@ -637,8 +641,9 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
   // pagamento
   if(adm&&!k.interno){h+=`<h3>Pagamento</h3><div class="mut" style="font-size:13px">${n0(k.total)} peças × ${brl(k.preco)} = <b class="acc">${brl(k.valor)}</b></div>`
     +((c.pags||[]).length?`<table style="margin-top:6px">${c.pags.map(p=>`<tr><td>${dbr(p.data)} · ${esc(p.forma||'')}</td><td>${brl(p.valor)} <button class="x" onclick="rmPag('${id}','${p.id}')">×</button></td></tr>`).join('')}</table>`:'')
-    +(k.saldo>0.01?`<button class="btn" onclick="fPag('${id}')">Registrar pagamento</button><button class="btn wa" onclick="cobrar('${id}')">Cobrar no WhatsApp</button>`:'')}
-  h+=`<h3>Cliente</h3><button class="btn" onclick="pdfCliente('${id}')">PDF do corte para o cliente</button>`;
+    +(k.saldo>0.01?`<button class="btn" onclick="fPag('${id}')">Registrar pagamento</button><button class="btn wa" onclick="cobrar('${id}')">Cobrar no WhatsApp com o PDF</button>`:'')}
+  if(!c.pai){const fl=filhos(id);h+=`<h3>Mini cortes com o retalho</h3>${fl.map(x=>cardCorte(x,false)).join('')}<button class="btn sec" onclick="novoMini('${id}')">+ Mini corte com o retalho</button><div class="hint">Outro modelo ou outras cores com a sobra deste corte. Cada mini corte tem papagaio, etiquetas e PDF próprios.</div>`}
+  h+=`<h3>Cliente</h3><button class="btn wa" onclick="enviaPDF('${id}')">Enviar PDF para ${esc((cl.nome||'o cliente').split(' ')[0])}</button>`;
   h+=`<button class="btn sec" onclick="retirar('${id}')">${c.retirado?'Desfazer retirada':'Marcar como retirado'}</button>
     <button class="btn sec" onclick="fCorte('${id}')">Editar corte</button>${adm?`<button class="btn bad" onclick="excluiCorte('${id}')">Excluir corte</button>`:''}`;
   return h}
@@ -694,7 +699,7 @@ function fCorte(id){const c=id?corteDe(id):null,cfg=D.config;
   open_(htmlForm());carregaFotos()}
 function htmlForm(){const F=FORM,adm=ADM(),k=calc(Object.assign({},F,{enc:pick(F.enc),ret:F._ret?pick(F.ret):{}}));
   const cls=(D.clientes||[]).slice().sort((a,b)=>a.nome.localeCompare(b.nome));
-  return`<h2>${F._novo?'Novo corte':'Editar '+esc(F.cod)}</h2><div class="mut">${esc(F.cod)}</div>
+  return`<h2>${F.pai?(F._novo?'Novo mini corte':'Editar mini corte'):F._novo?'Novo corte':'Editar '+esc(F.cod)}</h2><div class="mut">${esc(F.cod)}${F.pai&&corteDe(F.pai)?' · retalho do '+esc(corteDe(F.pai).cod)+'. Escolha o modelo, os encaixes e as cores que vão no retalho. Rolos pode ficar 0.':''}</div>
   <label>Cliente</label><select ${!adm&&!F._novo?'disabled':''} onchange="FORM.cli=this.value;if(this.value!=='__novo'){const c=cliDe(this.value);if(c.preco!=null&&FORM._novo)FORM.preco=c.preco}reopen(htmlForm())">
     <option value="">Escolha…</option>${cls.map(c=>`<option value="${c.id}" ${F.cli===c.id?'selected':''}>${esc(c.nome)}</option>`).join('')}${adm?`<option value="__novo" ${F.cli==='__novo'?'selected':''}>+ Novo cliente</option>`:''}</select>
   ${F.cli==='__novo'?`<label>Nome do novo cliente</label><input value="${esc(F._nnome||'')}" oninput="FORM._nnome=this.value">`:''}
@@ -827,8 +832,21 @@ function fPag(id){const k=calc(corteDe(id));PG={id};open_(`<h2>Pagamento</h2><di
   <button class="btn" onclick="salvaPag()">Registrar</button>`)}
 function salvaPag(){const v=num($('#pv').value);if(!(v>0))return toast('Valor');acao('push',{tab:'cortes',id:PG.id,campo:'pags',item:{id:uid(),valor:v,data:$('#pd').value||hoje(),forma:$('#pf').value}},false);close_();detCorte(PG.id)}
 async function rmPag(id,pid){if(await pergunta('Apagar este pagamento?'))acao('rm',{tab:'cortes',id,campo:'pags',iid:pid},false)}
-function cobrar(id){const c=corteDe(id),k=calc(c),cl=cliDe(c.cli);
-  compartilha(`Olá, ${cl.nome}! Segue o valor do corte ${c.cod} (${c.modelo}, ${n0(k.total)} peças): ${brl(k.saldo)}${k.pago?' (já descontado o que foi pago)':''}. Qualquer dúvida estou à disposição!`,[],cl.tel)}
+function cobrar(id){enviaPDF(id,1)}
+/* PDF do corte vai PARA O CLIENTE: o celular compartilha o arquivo com o texto (escolhe WhatsApp e o contato).
+   Se o celular não deixar mandar arquivo, abre o WhatsApp do cliente com a mensagem e o link, onde ele baixa o PDF.
+   O corte leva junto os PDFs dos mini cortes dele. */
+const filhos=id=>(D.cortes||[]).filter(x=>x.pai===id).sort((a,b)=>(a.cod||'').localeCompare(b.cod||''));
+function cliLink(cl){if(!cl.chave&&ADM()){const rec=Object.assign({},cl,{chave:chave()});acao('put',{tab:'clientes',rec},false);return rec}return cl}
+async function enviaPDF(id,cobra){const c=corteDe(id);if(!c)return;const cl=cliLink(cliDe(c.cli)),L=[c,...filhos(id)],fs=[];
+  for(const x of L){const f=await pdfCliente(x.id,x,1);if(!f)return;fs.push(f)}
+  const nm=cl.nome&&cl.nome!=='?'?' '+cl.nome.split(' ')[0]:'',mod=c.modelo?' ('+c.modelo+')':'',mini=L.length>1?' e '+(L.length>2?'os '+(L.length-1)+' mini cortes':'o mini corte'):'';
+  let t;if(cobra){const K=L.map(calc),sal=K.reduce((s,k)=>s+k.saldo,0),pc=K.reduce((s,k)=>s+k.total,0),pg=K.some(k=>+k.pago>0);
+    t=`Olá${nm}! Segue o PDF do corte ${c.cod}${mod}${mini}, ${n0(pc)} peças. Valor: ${brl(sal)}${pg?' (já descontado o que foi pago)':''}. Qualquer dúvida estou à disposição!`}
+  else t=`Olá${nm}! Segue o PDF do seu corte ${c.cod}${mod}${mini} na Sandel.`;
+  if(cl.chave)t+=`\nSe o arquivo não abrir, baixe por aqui: ${linkPortal(cl)}`;
+  entregaPDF(fs,cobra?'Cobrança pronta':'PDF pronto',{t,tel:cl.tel,nome:cl.nome})}
+function waCli(o){const n=String(o.tel||'').replace(/\D/g,'');location.href='https://wa.me/'+(n?(n.length<=11?'55':'')+n:'')+'?text='+encodeURIComponent(o.t)}
 function b64File(b,nome){const[h,d]=b.split(',');const bin=atob(d),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new File([u],nome,{type:h.slice(5,h.indexOf(';'))})}
 async function compartilha(t,files,tel){files=files||[];
   if(files.length&&navigator.canShare&&navigator.canShare({files})){try{await navigator.share({files,text:t});return}catch(e){if(e.name==='AbortError')return}}
@@ -839,7 +857,7 @@ async function compartilha(t,files,tel){files=files||[];
 /* nome diferente de window.jspdf: a biblioteca usa esse nome e apagava a função depois do 1º PDF */
 async function libPDF(){await loadScript('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');await loadScript('https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js');return window.jspdf.jsPDF}
 function imgDim(b){return new Promise(ok=>{const i=new Image();i.onload=()=>ok([i.width,i.height]);i.onerror=()=>ok([4,3]);i.src=b})}
-async function pdfCliente(id,c){c=c||corteDe(id);loading(true,'Gerando PDF…');let file;try{
+async function pdfCliente(id,c,so){c=c||corteDe(id);loading(true,'Gerando PDF…');let file;try{
   const J=await libPDF(),doc=new J({unit:'mm',format:'a4',orientation:'portrait'}),k=calc(c),cl=PORTAL?PDATA.cliente:cliDe(c.cli),cfg=(PORTAL?PDATA.config:D.config)||{},P=pk(c);
   // paleta 60/30/10: branco e off-white (base) · grafite (texto e estrutura) · dourado (só detalhes)
   const G=[184,144,79],GD=[150,112,50],K=[34,31,27],K2=[95,90,82],OW=[246,243,237],LN=[228,223,214],W=210,M=14;let y;
@@ -897,20 +915,23 @@ async function pdfCliente(id,c){c=c||corteDe(id);loading(true,'Gerando PDF…');
   const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(8);doc.setTextColor(150);doc.setFont('helvetica','normal');doc.text('Sandel · '+c.cod+' · página '+i+'/'+n,W/2,290,{align:'center'})}
   const blob=doc.output('blob');file=new File([blob],`Corte ${c.cod} - ${cl.nome}.pdf`,{type:'application/pdf'});
   }catch(e){loading(false);return toast('Não gerou o PDF: '+e.message)}
-  loading(false);PDFF=file;
+  loading(false);PDFF=file;if(so)return file;
   entregaPDF(file,'PDF pronto')}
 let PDFF=null,SHARE_ON=false;
 /* entrega de PDF (etiqueta, ordem do infesto, PDF do cliente): o envio/impressão só sai com um toque novo na tela.
    Se o Android ainda acha que o compartilhamento anterior está aberto, abre o PDF direto em vez de dar erro. */
 function abrePDF(file){const u=URL.createObjectURL(file);const a=document.createElement('a');a.href=u;a.download=file.name;a.target='_blank';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>{try{window.open(u,'_blank')}catch(e){}},400)}
-function entregaPDF(file,titulo){PDFF=file;const old=$('#pdfSheet');if(old)old.remove();
-  const pode=!!(navigator.canShare&&navigator.canShare({files:[file]}));
-  const ov=document.createElement('div');ov.className='sheet';ov.id='pdfSheet';ov.style.zIndex=48;ov.innerHTML=`<div><h2>${esc(titulo||'PDF pronto')}</h2><div class="mut">${esc(file.name)}</div>
-   ${pode?`<button class="btn wa" id="pdfS">Imprimir / enviar</button>`:''}<button class="btn ${pode?'sec':''}" id="pdfB">Abrir PDF</button><button class="btn sec" id="pdfX">Fechar</button></div>`;
+function entregaPDF(file,titulo,o){const fs=Array.isArray(file)?file:[file];PDFF=fs[0];const old=$('#pdfSheet');if(old)old.remove();
+  const pode=!!(navigator.canShare&&navigator.canShare({files:fs}));const quem=o?esc((o.nome||'o cliente').split(' ')[0]):'';
+  const ov=document.createElement('div');ov.className='sheet';ov.id='pdfSheet';ov.style.zIndex=48;ov.innerHTML=`<div><h2>${esc(titulo||'PDF pronto')}</h2><div class="mut">${fs.map(f=>esc(f.name)).join('<br>')}</div>
+   ${o?`<button class="btn wa" id="pdfS">Enviar para ${quem}</button><div class="hint" style="margin:-4px 0 8px">${pode?'Escolha o WhatsApp e a conversa de '+quem+'. A mensagem vai junto com o PDF.':'Abre o WhatsApp de '+quem+' com a mensagem e o link para baixar o PDF.'}</div>`:pode?`<button class="btn wa" id="pdfS">Imprimir / enviar</button>`:''}<button class="btn ${pode||o?'sec':''}" id="pdfB">Abrir PDF</button><button class="btn sec" id="pdfX">Fechar</button></div>`;
   document.body.appendChild(ov);const fecha=()=>ov.remove();ov.onclick=e=>{if(e.target===ov)fecha()};$('#pdfX').onclick=fecha;
-  if(pode)$('#pdfS').onclick=async()=>{if(SHARE_ON){abrePDF(PDFF);return}SHARE_ON=true;const t=setTimeout(()=>SHARE_ON=false,4000);
-    try{await navigator.share({files:[PDFF],title:PDFF.name})}catch(e){if(e.name==='InvalidStateError'||e.name==='NotAllowedError')abrePDF(PDFF);else if(e.name!=='AbortError')toast('Não deu para compartilhar: '+e.message)}finally{clearTimeout(t);SHARE_ON=false}};
-  $('#pdfB').onclick=()=>abrePDF(PDFF)}
+  /* para o cliente: se o compartilhar falhar, manda pelo WhatsApp dele com o link (nunca só abre o PDF no seu celular) */
+  const falha=()=>o?waCli(o):abrePDF(PDFF);
+  if(o&&!pode)$('#pdfS').onclick=()=>waCli(o);
+  else if(pode)$('#pdfS').onclick=async()=>{if(SHARE_ON){falha();return}SHARE_ON=true;const t=setTimeout(()=>SHARE_ON=false,4000);
+    try{await navigator.share(o?{files:fs,text:o.t}:{files:fs,title:PDFF.name})}catch(e){if(e.name==='InvalidStateError'||e.name==='NotAllowedError'||e.name==='TypeError')falha();else if(e.name!=='AbortError')toast('Não deu para compartilhar: '+e.message)}finally{clearTimeout(t);SHARE_ON=false}};
+  $('#pdfB').onclick=()=>fs.forEach((f,i)=>setTimeout(()=>abrePDF(f),i*700))}
 
 async function etiquetas(id,n){if(!etSt(corteDe(id),'contagem').ok)return toast('Conte os papagaios antes de imprimir as etiquetas');const c0=corteDe(id),c=n?Object.assign({},c0,{packs:{n,vol:0}}):c0,k=calc(c),cl=cliDe(c.cli);loading(true,'Gerando etiquetas…');try{
   // etiqueta térmica 10x15 cm (100x150 mm, em pé): 1 saco por página, só preto
