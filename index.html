@@ -166,6 +166,11 @@ input,select,textarea{font-size:17px!important;min-height:46px;border-radius:12p
 .pt-et.on>i{background:var(--acc);border-color:var(--acc);animation:ptp 1.4s infinite}.pt-et.nx>i{border-color:var(--acc)}
 .pt-et b{display:block;font-size:14px}.pt-et span{font-size:12px;color:var(--mut)}.pt-et.on span,.pt-et.nx span{color:var(--acc)}.pt-et:not(.ok):not(.on):not(.nx) b{color:var(--mut);font-weight:500}
 .pt-det{margin-top:10px}.pt-det summary{cursor:pointer;color:var(--acc);font-size:13px;font-weight:600}.pt-val{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+/* X de fechar com toque de 44 px e nada por baixo dele */
+.lg-x{top:8px;right:6px;width:44px;height:44px;border-radius:0;line-height:44px;background:radial-gradient(circle,#3a342a 16px,transparent 16.6px)}
+.lg-x+.sx{display:none}.lg-x+:not(.sx),.lg-x+.sx+*{margin-right:46px!important}
+.et .tq{min-width:44px;min-height:44px;padding:0 10px;margin:-6px 0;color:var(--mut);font-size:13px;white-space:nowrap}.et .btn+.tq{margin-left:12px}.et .btn.sm{min-height:44px}
+.step button{width:44px;height:44px}
 </style>
 <style>/* barra de baixo: nomes separados (aprovado pelo Manuel em 25/12/2026) */#nav{padding-left:4px!important;padding-right:4px!important}#nav button{font-size:10px!important;letter-spacing:-.25px!important;padding-left:0!important;padding-right:0!important;flex:1 1 auto!important;min-width:0!important}</style>
 </head>
@@ -440,7 +445,7 @@ function novoPin(){const v=$('#npin').value.trim();if(!v)return;store('cor_pin',
 function voltaPortal(){const h=$('header');if(!h||$('#vpt'))return;const b=document.createElement('button');b.id='vpt';b.className='hb';b.textContent='← Voltar';b.onclick=()=>location.href='./';h.firstElementChild.prepend(b)}
 
 /* ---------- ATUALIZAÇÃO DENTRO DO APP ---------- */
-const VER='corte-v97';
+const VER='corte-v98';
 // só pede ao navegador para procurar versão nova; quando ela entra, o app recarrega sozinho (controllerchange)
 async function checaVersao(){try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}const b=$('#upd');b&&b.remove()}
 /* botão do topo: puxa os dados novos e, se tiver versão nova do app, já instala (recarrega sozinho) */
@@ -637,8 +642,8 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
     else if(st.on)info='desde '+dhm(st.i.em)+' ('+dur(st.i.em,new Date().toISOString())+') · '+esc(st.i.por);
     if(e==='embalagem'&&st.ok){const P=pk(c);if(P.n)info+=' · '+P.n+' pack'+(P.n>1?'s':'')+'/volume · '+(P.vol||k.sacos.length)+' volumes'}
     if(!c.retirado){if(!TIMED[e]){if(!st.ok)b=`<button class="btn sm sec" onclick="marca('${id}','${e}','f')">${rotEt(e,'f')}</button>`}
-      else if(st.on)b=`<button class="btn sm sec" onclick="marca('${id}','${e}','f')">Finalizar</button>`;else if(!st.ok)b=`<button class="btn sm sec" onclick="marca('${id}','${e}','i')">Iniciar</button>`+`<button class="x" style="color:var(--mut);font-size:13px" onclick="pular('${id}','${e}')">pular</button>`}
-    if(!c.retirado&&(st.on||st.ok))b+=`<button class="x" style="color:var(--mut);font-size:13px;margin-left:6px" onclick="desfaz('${id}','${e}')">↩ desfazer</button>`;
+      else if(st.on)b=`<button class="btn sm sec" onclick="marca('${id}','${e}','f')">Finalizar</button>`;else if(!st.ok)b=`<button class="btn sm sec" onclick="marca('${id}','${e}','i')">Iniciar</button>`+`<button class="x tq" onclick="pular('${id}','${e}')">pular</button>`}
+    if(!c.retirado&&(st.on||st.ok))b+=`<button class="x tq" onclick="desfaz('${id}','${e}')">↩ desfazer</button>`;
     return`<div class="et"><div><span class="nm" style="color:${st.ok?'var(--ok)':st.on?'var(--warn)':'var(--ink)'}">${st.ok?'✓ ':st.on?'▶ ':''}${n}</span><small>${info||'—'}</small></div><div class="row">${b}</div></div>`}).join('');
   // embalagem e etiquetas
   {const P=pk(c);if(P.n||etSt(c,'embalagem').ok){let e=`<div class="grid2"><div class="st"><span class="k">Packs por volume</span><b>${P.n||'—'}</b></div><div class="st"><span class="k">Volumes</span><b>${P.vol||k.sacos.length||'—'}</b></div></div>`;
