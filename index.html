@@ -439,7 +439,7 @@ function novoPin(){const v=$('#npin').value.trim();if(!v)return;store('cor_pin',
 function voltaPortal(){const h=$('header');if(!h||$('#vpt'))return;const b=document.createElement('button');b.id='vpt';b.className='hb';b.textContent='← Voltar';b.onclick=()=>location.href='./';h.firstElementChild.prepend(b)}
 
 /* ---------- ATUALIZAÇÃO DENTRO DO APP ---------- */
-const VER='corte-v20';
+const VER='corte-v96';
 // só pede ao navegador para procurar versão nova; quando ela entra, o app recarrega sozinho (controllerchange)
 async function checaVersao(){try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}const b=$('#upd');b&&b.remove()}
 /* botão do topo: puxa os dados novos e, se tiver versão nova do app, já instala (recarrega sozinho) */
@@ -503,7 +503,9 @@ function render(){if(!D)return;
 let SHEETFN=null;
 function open_(html,fn){close_(true);const s=document.createElement('div');s.className='sheet';s.innerHTML=`<div>${html}</div>`;s.onclick=e=>{if(e.target===s)close_()};document.body.appendChild(s);SHEETFN=fn||null;history.pushState({t:TAB,s:1},'');carregaFotos()}
 /* redesenha a ficha só quando a pessoa sai dos campos: assim o próximo campo tocado não perde o número */
-function reLater(fn){clearTimeout(window._rl);window._rl=setTimeout(function t(){const a=document.activeElement;if(a&&a.tagName==='INPUT'&&a.closest('.sheet')){a.addEventListener('blur',()=>{clearTimeout(window._rl);window._rl=setTimeout(t,80)},{once:true});return}fn()},80)}
+function reLater(fn){const sh=$('.sheet');clearTimeout(window._rl);window._rl=setTimeout(function t(){/* a pessoa já passou para outra tela: a antiga não pode voltar por cima */if($('.sheet')!==sh)return;const a=document.activeElement;if(a&&a.tagName==='INPUT'&&a.closest('.sheet')){a.addEventListener('blur',()=>{clearTimeout(window._rl);window._rl=setTimeout(t,80)},{once:true});return}fn()},80)}
+/* no iPhone o toque num botão não tira a pessoa do campo: fecha o campo antes, para o último número digitado valer */
+document.addEventListener('click',e=>{const a=document.activeElement;if(a&&a.tagName==='INPUT'&&a.closest('.sheet')&&e.target.closest('button'))a.blur()},true);
 function reopen(html){const s=$('.sheet>div');if(!s)return;const y=s.scrollTop;s.innerHTML=html;s.scrollTop=y;carregaFotos()}
 function close_(nohist){const s=$('.sheet');if(s)s.remove();SHEETFN=null}
 
@@ -556,7 +558,7 @@ async function marca(id,e,t){const c=corteDe(id);if(!c)return;
   /* o enfesto e o corte podem começar antes do risco estar lançado; o risco só é cobrado na contagem, que precisa dos encaixes para calcular as peças */
   const semRisco=!c.modelo||!Object.values(c.enc||{}).some(n=>+n>0);
   if((e==='infesto'||e==='corte')&&t==='i'&&semRisco)setTimeout(()=>toast('Iniciado. Lance o modelo e os encaixes quando der.'),1600);
-  if(e==='corte'&&t==='i'&&c.compra&&!livreHoje()){let v=tecCompra(c.compra);
+  if(e==='corte'&&t==='i'&&c.compra&&!livreHoje()&&nrm2(cliDe(c.cli).nome)!=='logari'){let v=tecCompra(c.compra);
     if(!v||!v.pago){try{loading(true,'Conferindo o pagamento no app Tecido…');await tecCompras();v=tecCompra(c.compra)}catch(er){}finally{loading(false)}}
     if(!v)return toast('Não deu para conferir o pagamento no app Tecido. Tente de novo com internet.');
     if(!v.pago)return toast('Corte não autorizado: o cliente ainda não pagou o tecido ('+c.compra+').')}
@@ -824,7 +826,9 @@ function htmlFolhas(){somaRl();const c=corteDe(FOL.id),k=calc(Object.assign({},c
   ${k.T.map(t=>`<div class="row sp"><span>${esc(t)}</span><b>${n0(k.porT[t])}</b></div>`).join('')}
   ${k.retT?`<div class="hint">Principal ${n0(k.folhas)} folhas × ${k.encT} = ${n0(k.folhas*k.encT)} · Retalho ${n0(k.fret)} × ${k.retT} = ${n0(k.retalho)}</div>`:''}</div>
   <button class="btn" onclick="salvaFol()">${FOL.cont?'Finalizar contagem':'Salvar folhas'}</button>`}
-function salvaFol(){somaRl();const F=FOL,c=corteDe(F.id);acao('set',{tab:'cortes',id:F.id,campo:'cores',valor:F.cores},false);
+function salvaFol(){somaRl();const F=FOL,c=corteDe(F.id);
+  /* folhas corrigidas à mão: descarta a contagem por rolo antiga, senão ela voltaria por cima na próxima contagem */
+  if(!F.rl)F.cores.forEach(x=>{if(x.rl&&x.rl.reduce((a,b)=>a+(+b||0),0)!==(+x.folhas||0))delete x.rl});acao('set',{tab:'cortes',id:F.id,campo:'cores',valor:F.cores},false);
   if(F.cont&&!etSt(c,'contagem').ok)acao('push',{tab:'cortes',id:F.id,campo:'log',item:{id:uid(),e:'contagem',t:'f',em:new Date().toISOString(),por:D.user.nome}},false);close_();setTimeout(()=>F.cont&&!etSt(corteDe(F.id),'embalagem').ok?fEmb(F.id):detCorte(F.id),60)}
 let OC=null;
 function fOcorr(id){OC={id,desc:'',fotos:[]};open_(htmlOc())}
@@ -1073,9 +1077,9 @@ function linkPortal(c){return location.href.split('?')[0].split('#')[0]+'?c='+c.
 const TEC_API='https://script.google.com/macros/s/AKfycbyQv3EXg8p4_41qEuMetFS5D7rf9SCjlbpyPJ3i71U3NaOEJM9qj5SaHOn49GnSwUYc/exec';
 const TECV={lista:null,t:0,err:''};try{const x=JSON.parse(localStorage.getItem('cor_tecv2')||'null');if(x){TECV.lista=x.lista;TECV.t=x.t}}catch(e){}
 async function tecCompras(){let pin=null;try{pin=localStorage.getItem('tec_pin')}catch(e){}
-  if(!pin){pin=prompt('Senha (PIN) do app Tecido:');if(!pin)throw new Error('Sem a senha do app Tecido.')}
+  if(!pin)throw new Error(ADM()?'Entre uma vez no app Tecido neste celular e tente de novo.':'Peça a um sócio para conferir o pagamento no app Tecido.');
   const r=await fetch(TEC_API,{method:'POST',body:JSON.stringify({pin,action:'dados',p:{force:false,ev:''}}),redirect:'follow'});const j=await r.json();
-  if(!j||!j.ok){try{localStorage.removeItem('tec_pin')}catch(e){}throw new Error((j&&j.erro)||'Erro no app Tecido')}
+  if(!j||!j.ok){if(/PIN/.test((j&&j.erro)||''))try{localStorage.removeItem('tec_pin')}catch(e){}throw new Error((j&&j.erro)||'Erro no app Tecido')}
   try{localStorage.setItem('tec_pin',pin)}catch(e){}
   const d=j.data;const rolDe=v=>(v.rolos||[]).length?v.rolos:Object.entries(v.entregue||{}).flatMap(([c,q])=>Array.from({length:+q||0},()=>({cor:c,kg:0})));
   TECV.lista=[...(d.vendas||[]),...((d.inv&&d.inv.retiradas)||[])].filter(v=>rolDe(v).length).map(v=>({cod:codCompra(v),cliente:v.cliente,data:v.data,tipo:v.tipo,pago:quitada(v),rolos:rolDe(v).map(r=>({cor:r.cor,kg:+r.kg||0}))}));
@@ -1098,7 +1102,6 @@ function detCliente(id){const c=cliDe(id),cs=ordena(D.cortes.filter(x=>x.cli===i
   ${ADM()?`<button class="btn wa" onclick="enviaLink('${id}')">Enviar link de acompanhamento</button><button class="btn sec" onclick="fCliente('${id}')">Editar cliente</button>`:''}
   ${ADM()?`<h3>Tecido disponível</h3>${tecDoCli(c)}`:''}
   <h3>Cortes</h3>${cs.length?cs.map(x=>cardCorte(x,false)).join(''):'<div class="mut">Nenhum corte</div>'}`)}
-function enviaLink(id){const c=cliDe(id);compartilha(`Olá, ${c.nome}! Por este link você acompanha seus cortes e baixa o PDF de cada um: ${linkPortal(c)}`,[],c.tel)}
 function fCliente(id){const c=id?cliDe(id):{nome:'',tel:'',preco:D.config.preco||0.4,fora:false};
   open_(`<h2>${id?'Editar cliente':'Novo cliente'}</h2><label>Nome</label><input id="cn" value="${esc(c.nome)}">
   <label>Preço do corte por peça (R$)</label><input id="cp" inputmode="decimal" value="${m2(c.preco)}" onblur="this.value=m2(num(this.value))"><div class="hint">Padrão R$ 0,40 para quem compra o tecido com vocês. Peças maiores podem ter preço próprio no corte.</div>
@@ -1122,7 +1125,7 @@ function vLinks(){const C=[...(D.clientes||[])].sort((a,b)=>(a.nome||'').localeC
       <div class="row" style="gap:8px;margin-top:8px"><button class="btn sec" style="flex:1" onclick="copiaLink('${c.id}')">Copiar link</button><button class="btn sec" style="flex:1" onclick="location.href='${u}&v=1'">Ver como ele vê</button></div></div>`}}
   return h}
 function msgLink(c){return `Olá${c.nome?' '+c.nome.split(' ')[0]:''}! Acompanhe seus cortes na Sandel em tempo real por este link:\n${linkPortal(c)}`}
-function enviaLink(id){const c=cliDe(id);if(!c||!c.chave)return;location.href='https://wa.me/?text='+encodeURIComponent(msgLink(c))}
+function enviaLink(id){const c=cliLink(cliDe(id));if(!c.chave)return toast('Este cliente ainda não tem link');location.href='https://wa.me/?text='+encodeURIComponent(msgLink(c))}
 async function copiaLink(id){const c=cliDe(id);try{await navigator.clipboard.writeText(linkPortal(c));toast('Link copiado')}catch(e){prompt('Copie o link:',linkPortal(c))}}
 function geraLink(id){const c=cliDe(id);if(!c)return;const rec=Object.assign({},c,{chave:chave()});acao('put',{tab:'clientes',rec})}
 /* ============ CAIXA (só sócios) ============ */
@@ -1283,7 +1286,7 @@ async function invApaga(id){if(!await pergunta('Apagar este investimento?'))retu
 /* ============ PORTAL DO CLIENTE (?c=chave) ============ */
 let PORTAL='',PDATA=null;
 async function portal(chave){PORTAL=chave;$('#login').style.display='none';$('#app').style.display='block';$('#nav').style.display='none';$('.fab')&&$('.fab').remove();
-  $('header button').onclick=()=>portal(chave);{const hb=$('#hbusca');if(hb)hb.style.display='none'}
+  {const up=$('#hupd');if(up)up.onclick=()=>portal(chave);const vt=$('header .mas');if(vt)vt.style.display='none'}{const hb=$('#hbusca');if(hb)hb.style.display='none'}
   try{loading(true);const r=await post('portal',{chave});PDATA=r.data;store('cor_p_'+chave,JSON.stringify(PDATA))}catch(e){try{PDATA=JSON.parse(getStore('cor_p_'+chave))}catch(_){}if(!PDATA){loading(false);$('#main').innerHTML='<div class="empty">'+esc(e.message)+'</div>';return}}finally{loading(false)}
   $('#htit').textContent='Sandel';$('#sub').textContent=PDATA.cliente.nome;
   vPortal();clearInterval(window._ptT);window._ptT=setInterval(()=>{if(document.hidden)return;post('portal',{chave:PORTAL}).then(r=>{PDATA=r.data;store('cor_p_'+PORTAL,JSON.stringify(PDATA));vPortal()}).catch(()=>vPortal())},60000)}
@@ -1779,7 +1782,7 @@ function precisaHTML(ocs,pr){const a=ADM(),L=[];
   return `<div class="lg-prec"><b>Precisa de você</b>`+L.map(([c,t,d,on])=>`<button class="lg-prec-i" style="--c:${c}" onclick="${on}"><b>${esc(t)}</b><small>${esc(d)}</small></button>`).join('')+`</div>`}
 const LGNAV={socios:'financeiro',caixa:'mais',links:'mais',config:'mais',registro:'mais',avisos:'mais'};
 function vMaisC(){return vTelas();const a=ADM();return lgMaisView([[a&&['💰','Caixa',"ir('caixa')"],a&&['🔗','Links dos clientes',"ir('links')"]],[['🔔','Avisos',"ir('avisos')"],['🤖','Vértice',"ir('assist')"],a&&['🕘','Registro (quem fez o quê)','lgAbreRegistro()']],[['⚙️','Configurações',"ir('config')"]]])}
-function vConfigC(){return lgCfgView({avisos:'avisos',ver:'corte-v60'}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
+function vConfigC(){return lgCfgView({avisos:'avisos',ver:VER}).replace('<h2 class="lgx-ct">Configurações</h2>','')}
 </script>
 </body>
 </html>
