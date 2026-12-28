@@ -454,7 +454,7 @@ function novoPin(){const v=$('#npin').value.trim();if(!v)return;store('cor_pin',
 function voltaPortal(){const h=$('header');if(!h||$('#vpt'))return;const b=document.createElement('button');b.id='vpt';b.className='hb';b.textContent='← Voltar';b.onclick=()=>location.href='./';h.firstElementChild.prepend(b)}
 
 /* ---------- ATUALIZAÇÃO DENTRO DO APP ---------- */
-const VER='corte-v102';
+const VER='corte-v103';
 // só pede ao navegador para procurar versão nova; quando ela entra, o app recarrega sozinho (controllerchange)
 async function checaVersao(){try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}const b=$('#upd');b&&b.remove()}
 /* botão do topo: puxa os dados novos e, se tiver versão nova do app, já instala (recarrega sozinho) */
@@ -631,8 +631,8 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
     else if(p){if(p.e==='corte'&&p.t==='f'&&!etSt(c,'contagem').ok)h+=`<button class="btn" style="margin-top:12px" onclick="marca('${id}','contagem','i')">Contar papagaios</button><button class="btn sec" onclick="marca('${id}','corte','f')">Finalizar corte</button>`;
       else h+=`<button class="btn" style="margin-top:12px" onclick="marca('${id}','${p.e}','${p.t}')">${esc(rotEt(p.e,p.t))}</button>`;
       if(p.e==='infesto'&&p.t==='i'&&(c.cores||[]).some(x=>+x.rolos>0))h+=`<button class="btn sec" onclick="fichaInfesto('${id}')">🖨 Ordem do infesto</button>`}
-    /* corte pronto: um botão só, mandar o PDF (o cliente paga depois de receber; se falta pagar, a mensagem já leva o valor) */
-    else h+=`<button class="btn" style="margin-top:12px" onclick="enviaPDF('${id}',${adm&&!k.interno&&k.saldo>0.01?1:0})">📄 Enviar PDF para ${pn1}</button>`}
+    /* corte pronto: mandar o PDF ou a mensagem com o resumo e a foto do risco (o cliente paga depois de receber; se falta pagar, a mensagem já leva o valor) */
+    else h+=`<button class="btn" style="margin-top:12px" onclick="enviaPDF('${id}',${adm&&!k.interno&&k.saldo>0.01?1:0})">📄 Enviar PDF para ${pn1}</button><button class="btn sec" onclick="enviaMsg('${id}')">💬 Enviar mensagem para ${pn1}</button>`}
   // tecido e peças
   let tp='';
   if(k.cores.length)tp+=`<table><tr><th>Cor</th><th>Rolos</th><th>Folhas</th>${k.retT?'<th>Ret.</th>':''}${k.T.map(t=>`<th>${esc(t)}</th>`).join('')}<th>Total</th></tr>
@@ -684,7 +684,7 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
       +(k.saldo>0.01?`<button class="btn sec" onclick="fPag('${id}')">Registrar pagamento</button><button class="btn sec" onclick="cobrar('${id}')">📲 Cobrar no WhatsApp com o PDF</button>`:'')}
     h+=sec('pg','Pagamento',k.interno?'sócio':k.saldo>0.01?'falta '+brl(k.saldo):'pago',d)}
   // cliente e mais
-  let m=`<button class="btn sec" onclick="enviaPDF('${id}')">📄 Enviar PDF para ${pn1}</button>`;
+  let m=`<button class="btn sec" onclick="enviaPDF('${id}')">📄 Enviar PDF para ${pn1}</button>${k.total&&(c.retirado||p)?`<button class="btn sec" onclick="enviaMsg('${id}')">💬 Enviar mensagem para ${pn1}</button>`:''}`;
   if(!c.retirado&&!ehSocio(c))m+=`<button class="btn sec" onclick="avisaCli('${id}')">📲 Mandar link de acompanhamento</button>`;
   if(!c.retirado&&!k.retT&&etSt(c,'infesto').ok)m+=`<button class="btn sec" onclick="etqRetalho('${id}')">🖨 Etiqueta de retalho (pontas)</button>`;
   m+=`<button class="btn sec" onclick="retirar('${id}')">${gRet(c)?'Desfazer retirada':'Marcar como retirado'}</button>`;
@@ -895,6 +895,36 @@ async function enviaPDF(id,cobra){const c=corteDe(id);if(!c)return;const cl=cliL
   else t=`Olá${nm}! Segue o PDF do seu corte ${c.cod}${mod}${mini} na Sandel.`;
   if(cl.chave)t+=`\nSe o arquivo não abrir, baixe por aqui: ${linkPortal(cl)}`;
   entregaPDF(fs,cobra?'Cobrança pronta':'PDF pronto',{t,tel:cl.tel,nome:cl.nome})}
+/* mensagem do corte para o cliente (alternativa ao PDF): código, peças por tamanho e cor, volumes, valor e PIX, com a foto do risco anexada.
+   Aproveitamento e encaixe ficam só no PDF. Valor e PIX: só sócio vê, e nunca nos cortes da LOGARI e da Sandy. */
+function msgCorte(id){const c=corteDe(id),L=[c,...filhos(id)],K=L.map(calc),cl=cliDe(c.cli),cfg=D.config||{},pc=v=>n0(v)+(v===1?' peça':' peças');
+  const nm=cl.nome&&cl.nome!=='?'?', '+cl.nome.split(' ')[0]:'',mod=c.modelo?` (${c.modelo})`:'',pronto=L.every(x=>x.retirado||!proxima(x));
+  let t=pronto?`Olá${nm}! Seu corte *${c.cod}*${mod} está pronto.`:`Olá${nm}! Segue o resumo do seu corte *${c.cod}*${mod}.`;
+  L.forEach((x,i)=>{const k=K[i];if(!k.total)return;if(i)t+=`\n\n*RETALHO${x.modelo?' · '+x.modelo:''}*`;
+    k.T.filter(z=>k.porT[z]).forEach(z=>{t+=`\n\n*${z}: ${pc(k.porT[z])}*`+k.cores.filter(q=>q.p[z]).map(q=>`\n• ${q.cor}: ${n0(q.p[z])}`).join('')})});
+  const tot=K.reduce((s,k)=>s+k.total,0),vol=L.reduce((s,x,i)=>s+(pk(x).vol||K[i].sacos.length),0);
+  t+=`\n\n*Total: ${pc(tot)}*`;if(vol)t+=`\nEmbalagem: ${vol} volume${vol>1?'s':''}`;
+  const val=K.reduce((s,k)=>s+k.valor,0),pg=K.reduce((s,k)=>s+k.pago,0),sal=Math.round((val-pg)*100)/100;
+  if(ADM()&&!K[0].interno&&val>0){const pr=[...new Set(K.filter(k=>k.total).map(k=>k.preco))];
+    t+=`\n\nValor do corte: ${brl(val)}${pr.length===1?` (${brl(pr[0])} por peça)`:''}`;
+    if(pg>0)t+=sal>0.01?`\nJá pago: ${brl(pg)}\n*Falta pagar: ${brl(sal)}*`:'\nTudo pago, obrigado!';
+    if(sal>0.01&&cfg.pix)t+=`\n\n*PIX para pagamento*\nChave: ${cfg.pix}${cfg.pixnome?'\n'+cfg.pixnome:''}`}
+  return t}
+async function enviaMsg(id){const c=corteDe(id);if(!c)return;const L=[c,...filhos(id)];
+  if(!L.some(x=>calc(x).total))return toast('Lance as folhas do corte antes de mandar a mensagem');
+  const cl=cliDe(c.cli),t=msgCorte(id),ids=L.map(x=>x.foto).filter(Boolean),bs=[];
+  if(ids.length){loading(true,'Abrindo a foto do risco…');try{for(const f of ids){const b=await getFoto(f);if(b)bs.push(b)}}finally{loading(false)}}
+  const fs=bs.map((b,i)=>b64File(b,`risco-${c.cod}${i?'-'+(i+1):''}.jpg`)),vai=fs.length&&!!(navigator.canShare&&navigator.canShare({files:fs}));
+  const aviso=!ids.length?'Este corte não tem foto do risco: vai só o texto.':bs.length<ids.length?'Não consegui abrir a foto do risco. Confira a internet ou mande só o texto.':!vai?'Este aparelho não anexa a foto: vai só o texto.':'A foto do risco vai junto com a mensagem.';
+  const old=$('#pdfSheet');if(old)old.remove();const ov=document.createElement('div');ov.className='sheet';ov.id='pdfSheet';ov.style.zIndex=48;
+  ov.innerHTML=`<div><h2>Mensagem para ${esc((cl.nome||'o cliente').split(' ')[0])}</h2>${bs.map(b=>`<img src="${b}" alt="Foto do risco" style="display:block;max-width:100%;max-height:150px;border-radius:10px;margin:8px 0">`).join('')}
+   <div style="white-space:pre-wrap;font-size:14px;line-height:1.45;border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0">${esc(t).replace(/\*([^*\n]+)\*/g,'<b>$1</b>')}</div>
+   <div class="hint" style="margin-bottom:8px">${aviso}</div><button class="btn" id="msgS">Enviar no WhatsApp</button><button class="btn sec" id="msgX">Fechar</button></div>`;
+  document.body.appendChild(ov);const fecha=()=>ov.remove();ov.onclick=e=>{if(e.target===ov)fecha()};$('#msgX').onclick=fecha;
+  // copia o texto antes: se o WhatsApp abrir só com a foto, é só colar
+  $('#msgS').onclick=async()=>{try{navigator.clipboard&&navigator.clipboard.writeText(t).catch(()=>{})}catch(e){}
+    if(!vai)return waCli({t,tel:cl.tel});if(SHARE_ON)return;SHARE_ON=true;const tm=setTimeout(()=>SHARE_ON=false,4000);
+    try{await navigator.share({files:fs,text:t})}catch(e){if(e.name!=='AbortError'){toast('A foto não foi: abrindo só com o texto');waCli({t,tel:cl.tel})}}finally{clearTimeout(tm);SHARE_ON=false}}}
 function waCli(o){const n=String(o.tel||'').replace(/\D/g,'');location.href='https://wa.me/'+(n?(n.length<=11?'55':'')+n:'')+'?text='+encodeURIComponent(o.t)}
 function b64File(b,nome){const[h,d]=b.split(',');const bin=atob(d),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new File([u],nome,{type:h.slice(5,h.indexOf(';'))})}
 async function compartilha(t,files,tel){files=files||[];
