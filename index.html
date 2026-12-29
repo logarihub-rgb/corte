@@ -454,7 +454,7 @@ function novoPin(){const v=$('#npin').value.trim();if(!v)return;store('cor_pin',
 function voltaPortal(){const h=$('header');if(!h||$('#vpt'))return;const b=document.createElement('button');b.id='vpt';b.className='hb';b.textContent='← Voltar';b.onclick=()=>location.href='./';h.firstElementChild.prepend(b)}
 
 /* ---------- ATUALIZAÇÃO DENTRO DO APP ---------- */
-const VER='corte-v110';
+const VER='corte-v111';
 // só pede ao navegador para procurar versão nova; quando ela entra, o app recarrega sozinho (controllerchange)
 async function checaVersao(){try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}const b=$('#upd');b&&b.remove()}
 /* botão do topo: puxa os dados novos e, se tiver versão nova do app, já instala (recarrega sozinho) */
@@ -590,7 +590,7 @@ async function marca(id,e,t){const c=corteDe(id);if(!c)return;
     if(!v||!v.pago){try{loading(true,'Conferindo o pagamento no app Tecido…');await tecCompras();v=tecCompra(c.compra)}catch(er){}finally{loading(false)}}
     if(!v)return toast('Não deu para conferir o pagamento no app Tecido. Tente de novo com internet.');
     if(!v.pago)return toast('Cliente ainda não pagou: só corta depois do pagamento ('+c.compra+').')}
-  acao('push',{tab:'cortes',id,campo:'log',item:{id:uid(),e,t,em:new Date().toISOString(),por:D.user.nome}},false);snackDesf(id,e,ETN[e].split(' ')[0]+(t==='f'?' finalizado':' iniciado'));if(e==='descanso'&&t==='i')pedeAviso(id)}
+  acao('push',{tab:'cortes',id,campo:'log',item:{id:uid(),e,t,em:new Date().toISOString(),por:D.user.nome}},false);snackDesf(id,e,ETN[e].split(' ')[0]+(t==='f'?' finalizado':' iniciado'));if(e==='descanso'&&t==='i')pedeAviso(id);/* a impressão vem já no início do descanso; se o descanso foi pulado, vem no início do enfesto */if(t==='i'&&(e==='descanso'||(e==='infesto'&&(etSt(c,'descanso').f||{}).pulo)))imprimeIniEnf(id,ETN[e].split(' ')[0])}
 async function desfaz(id,e,sem){const c=corteDe(id);if(!c)return;const st=etSt(c,e);if(!st.on&&!st.ok)return;
   if(!sem&&!await pergunta(`Desfazer o último toque em "${ETN[e]}"?`+(st.ok&&st.i&&TIMED[e]?' A etapa volta a contar desde '+hm(st.i.em)+'.':'')))return;
   const sb=$('#snk');sb&&sb.remove();
@@ -630,7 +630,7 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
     if(pend)h+=`<div class="hint" style="margin-top:12px;color:var(--warn)">Esperando o cliente autorizar a ocorrência do tecido.</div>`;
     else if(p){if(p.e==='corte'&&p.t==='f'&&!etSt(c,'contagem').ok)h+=`<button class="btn" style="margin-top:12px" onclick="marca('${id}','contagem','i')">Contar papagaios</button><button class="btn sec" onclick="marca('${id}','corte','f')">Finalizar corte</button>`;
       else h+=`<button class="btn" style="margin-top:12px" onclick="marca('${id}','${p.e}','${p.t}')">${esc(rotEt(p.e,p.t))}</button>`;
-      if(p.e==='infesto'&&p.t==='i'&&(c.cores||[]).some(x=>+x.rolos>0))h+=`<button class="btn sec" onclick="fichaInfesto('${id}')">🖨 Ordem do infesto</button>`}
+      if((p.e==='descanso'||p.e==='infesto')&&rotIniEnf(c))h+=`<button class="btn sec" onclick="imprimeIniEnf('${id}')">🖨 Imprimir ${rotIniEnf(c)}</button>`}
     /* corte pronto: mandar o PDF ou a mensagem com o resumo e a foto do risco (o cliente paga depois de receber; se falta pagar, a mensagem já leva o valor) */
     else h+=`<button class="btn" style="margin-top:12px" onclick="enviaPDF('${id}',${adm&&!k.interno&&k.saldo>0.01?1:0})">📄 Enviar PDF para ${pn1}</button><button class="btn sec" onclick="enviaPDF('${id}',${adm&&!k.interno&&k.saldo>0.01?1:0},1)">🖼 Enviar foto do PDF</button><button class="btn sec" onclick="enviaMsg('${id}')">💬 Mensagem no WhatsApp</button>`}
   // tecido e peças
@@ -662,7 +662,7 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
     if(!c.retirado){if(!TIMED[e]){if(!st.ok)b=`<button class="btn sm sec" onclick="marca('${id}','${e}','f')">${rotEt(e,'f')}</button>`}
       else if(st.on)b=`<button class="btn sm sec" onclick="marca('${id}','${e}','f')">Finalizar</button>`;else if(!st.ok)b=`<button class="btn sm sec" onclick="marca('${id}','${e}','i')">Iniciar</button>`+`<button class="x tq" onclick="pular('${id}','${e}')">pular</button>`}
     if(!c.retirado&&(st.on||st.ok))b+=`<button class="x tq" onclick="desfaz('${id}','${e}')">↩ desfazer</button>`;
-    return`<div class="et"><div><span class="nm" style="color:${st.ok?'var(--ok)':st.on?'var(--warn)':'var(--ink)'}">${st.ok?'✓ ':st.on?'▶ ':''}${n}</span><small>${info||'—'}</small></div><div class="row">${b}</div></div>`}).join('');
+    return`<div class="et"><div><span class="nm" style="color:${st.ok?'var(--ok)':st.on?'var(--warn)':'var(--ink)'}">${st.ok?'✓ ':st.on?'▶ ':''}${n}</span><small>${info||'—'}</small></div><div class="row">${b}</div></div>`+(e==='infesto'?impEnf(c,p):'')}).join('');
   // embalagem e etiquetas
   {const P=pk(c);if(P.n||etSt(c,'embalagem').ok){let e=`<div class="grid2"><div class="st"><span class="k">Packs por volume</span><b>${P.n||'—'}</b></div><div class="st"><span class="k">Volumes</span><b>${P.vol||k.sacos.length||'—'}</b></div></div>`;
    if(k.sacos.length)e+=`<table style="margin-top:8px"><tr><th>Volume</th><th>Tamanho</th><th>Packs</th><th>Peças</th></tr>${k.sacos.map(s=>`<tr><td>${s.n}</td><td>${esc(s.tam)}${s.ret?' <span class="pill">retalho</span>':''}</td><td>${s.packs}</td><td>${s.folhas?n0(s.pecas):'—'}</td></tr>`).join('')}</table>
@@ -686,7 +686,6 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
   // cliente e mais
   let m=`<button class="btn sec" onclick="enviaPDF('${id}')">📄 Enviar PDF para ${pn1}</button>${c.retirado||p?`<button class="btn sec" onclick="enviaPDF('${id}',0,1)">🖼 Enviar foto do PDF</button>`:''}${k.total&&(c.retirado||p)?`<button class="btn sec" onclick="enviaMsg('${id}')">💬 Mensagem no WhatsApp</button>`:''}`;
   if(!c.retirado&&!ehSocio(c))m+=`<button class="btn sec" onclick="avisaCli('${id}')">📲 Mandar link de acompanhamento</button>`;
-  if(!c.retirado&&!k.retT&&etSt(c,'infesto').ok)m+=`<button class="btn sec" onclick="etqRetalho('${id}')">🖨 Etiqueta de retalho (pontas)</button>`;
   m+=`<button class="btn sec" onclick="retirar('${id}')">${gRet(c)?'Desfazer retirada':'Marcar como retirado'}</button>`;
   m+=`<button class="btn sec" onclick="fCorte('${id}')">Editar corte</button>${adm?`<button class="btn bad" onclick="excluiCorte('${id}')">Excluir corte</button>`:''}`;
   h+=sec('cl','Cliente e mais opções','',m);
@@ -1025,7 +1024,7 @@ let PDFF=null,SHARE_ON=false;
 /* entrega de PDF (etiqueta, ordem do infesto, PDF do cliente): o envio/impressão só sai com um toque novo na tela.
    Se o Android ainda acha que o compartilhamento anterior está aberto, abre o PDF direto em vez de dar erro. */
 function abrePDF(file){const u=URL.createObjectURL(file);const a=document.createElement('a');a.href=u;a.download=file.name;a.target='_blank';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>{try{window.open(u,'_blank')}catch(e){}},400)}
-function entregaPDF(file,titulo,o){const fs=Array.isArray(file)?file:[file];PDFF=fs[0];const old=$('#pdfSheet');if(old)old.remove();
+function entregaPDF(file,titulo,o){const fs=Array.isArray(file)?file:[file];PDFF=fs[0];const old=$('#pdfSheet');if(old)old.remove();const snk=$('#snk');if(snk)snk.remove();/* o aviso Desfazer não pode cobrir o botão do PDF */
   const pode=!!(navigator.canShare&&navigator.canShare({files:fs}));const quem=o?esc((o.nome||'o cliente').split(' ')[0]):'';
   const ov=document.createElement('div');ov.className='sheet';ov.id='pdfSheet';ov.style.zIndex=48;ov.innerHTML=`<div><h2>${esc(titulo||'PDF pronto')}</h2>${o&&o.img?fs.map(f=>`<img src="${URL.createObjectURL(f)}" alt="Foto do PDF" style="display:block;max-width:100%;max-height:46vh;border-radius:10px;margin:8px auto">`).join(''):`<div class="mut">${fs.map(f=>esc(f.name)).join('<br>')}</div>`}
    ${o?`<button class="btn" id="pdfS">Enviar para ${quem}</button><div class="hint" style="margin:8px 0">${pode?'Escolha o WhatsApp e a conversa de '+quem+'. A mensagem vai junto com '+(o.img?'a foto':'o PDF')+'.':'Abre o WhatsApp de '+quem+' com a mensagem e o link para baixar o PDF.'}</div>`:pode?`<button class="btn" id="pdfS">Imprimir / enviar</button>`:''}<button class="btn ${pode||o?'sec':''}" id="pdfB">${o&&o.img?'Salvar a foto':'Abrir PDF'}</button><button class="btn sec" id="pdfX">Fechar</button></div>`;
@@ -1124,11 +1123,10 @@ function desenhaRetalho(doc,c,k,cl){const W=100,m=6,L=W-2*m;doc.setTextColor(0);
 async function etqRetalho(id){const c=corteDe(id),k=calc(c),cl=cliDe(c.cli)||{};loading(true,'Gerando etiqueta…');try{
   const J=await libPDF(),doc=new J({unit:'mm',format:[100,150],orientation:'portrait'});desenhaRetalho(doc,c,k,cl);
   const blob=doc.output('blob');loading(false);entregaPDF(new File([blob],`Retalho ${c.cod}.pdf`,{type:'application/pdf'}),'Etiqueta de retalho pronta')}catch(e){loading(false);toast(e.message)}}
-async function fichaInfesto(id,obj){const c=obj||corteDe(id),cl=cliDe(c.cli)||{};let q=seqInfesto(c.cores);
-  if(!q.length){const u=(c.cores||[]).filter(x=>+x.rolos>0)[0];if(u){q=Array.from({length:+u.rolos},()=>({cor:u.cor}));if(ehClara(u.cor))q.aviso='Só tem cor clara neste corte: não dá para começar e terminar com cor escura.'}}
-  if(!q.length)return toast('Esse corte ainda não tem rolos por cor');loading(true,'Gerando ordem do infesto…');try{
-  // ficha 10x15 cm na térmica: ordem do infesto com caixinha para marcar cada rolo terminado
-  const J=await libPDF(),doc=new J({unit:'mm',format:[100,150],orientation:'portrait'}),W=100,m=6,nR=q.filter(x=>!x.sep).length;
+function ordemEnf(c){let q=seqInfesto(c.cores);
+  if(!q.length){const u=(c.cores||[]).filter(x=>+x.rolos>0)[0];if(u){q=Array.from({length:+u.rolos},()=>({cor:u.cor}));if(ehClara(u.cor))q.aviso='Só tem cor clara neste corte: não dá para começar e terminar com cor escura.'}}return q}
+/* ficha 10x15 cm na térmica: ordem do enfesto com caixinha para marcar cada rolo terminado */
+function desenhaOrdem(doc,c,cl,q){const W=100,m=6,nR=q.filter(x=>!x.sep).length;
   const topo=(pg)=>{doc.setTextColor(0);doc.setDrawColor(0);doc.setLineWidth(.6);doc.setFont('helvetica','bold');doc.setFontSize(11);doc.text('SANDEL · ORDEM DO INFESTO',m,10);
     doc.setFont('helvetica','normal');doc.text(dbrY(c.data),W-m,10,{align:'right'});let y=16;
     if(!pg){doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text(c.cod,m,18.5);doc.setFont('helvetica','normal');doc.setFontSize(10);
@@ -1144,8 +1142,22 @@ async function fichaInfesto(id,obj){const c=obj||corteDe(id),cl=cliDe(c.cli)||{}
       if(cols<2){doc.setFont('helvetica','normal');doc.setFontSize(Math.min(10,fz*.66));doc.text('1 rolo',x0+cw,cy+fz*.1,{align:'right'})}}
     doc.setLineWidth(.2);doc.line(x0,y+RH,x0+cw,y+RH)});
   if(q.aviso){doc.setFont('helvetica','bold');doc.setFontSize(8);doc.text(doc.splitTextToSize('ATENÇÃO: '+q.aviso,W-2*m).slice(0,1),m,147)}
-  else if(q.some(x=>x.sep)){doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.text('"1 folha" = só uma folha para separar, sem gastar o rolo.',m,147)}
+  else if(q.some(x=>x.sep)){doc.setFont('helvetica','normal');doc.setFontSize(8.5);doc.text('"1 folha" = só uma folha para separar, sem gastar o rolo.',m,147)}}
+async function fichaInfesto(id,obj){const c=obj||corteDe(id),cl=cliDe(c.cli)||{},q=ordemEnf(c);
+  if(!q.length)return toast('Esse corte ainda não tem rolos por cor');loading(true,'Gerando ordem do infesto…');try{
+  const J=await libPDF(),doc=new J({unit:'mm',format:[100,150],orientation:'portrait'});desenhaOrdem(doc,c,cl,q);
   const blob=doc.output('blob');loading(false);entregaPDF(new File([blob],`Infesto ${c.cod}.pdf`,{type:'application/pdf'}),'Ordem do infesto pronta')
+  }catch(e){loading(false);toast(e.message)}}
+/* começo do corte (desde o descanso): sai tudo num PDF só, a ordem do enfesto e, se o corte não tem retalho, a etiqueta de retalho */
+const semRetalho=c=>!c.pai&&!calc(c).retT&&!filhos(c.id).length;
+const rotIniEnf=c=>[ordemEnf(c).length?'ordem do enfesto':'',semRetalho(c)?'etiqueta de retalho':''].filter(Boolean).join(' e ');
+/* reimpressão na própria etapa Enfesto (no descanso e no enfesto o botão já está no topo: a etiqueta de retalho pode sair desde o início) */
+function impEnf(c,p){if(c.retirado||(p&&(p.e==='descanso'||p.e==='infesto')))return'';const o=ordemEnf(c).length,r=semRetalho(c);if(!o&&!r)return'';
+  return`<div class="row" style="gap:8px;padding:8px 0;border-bottom:1px solid var(--line)">${o?`<button class="btn sm sec" style="flex:1;margin:0;min-height:44px" onclick="fichaInfesto('${c.id}')">🖨 Ordem do enfesto</button>`:''}${r?`<button class="btn sm sec" style="flex:1;margin:0;min-height:44px" onclick="etqRetalho('${c.id}')">🖨 Etiqueta de retalho</button>`:''}</div>`}
+async function imprimeIniEnf(id,ini){const c=corteDe(id);if(!c)return;const q=ordemEnf(c),sr=semRetalho(c),cl=cliDe(c.cli)||{},rot=rotIniEnf(c);if(!rot)return;
+  loading(true,'Gerando '+rot+'…');try{const J=await libPDF(),doc=new J({unit:'mm',format:[100,150],orientation:'portrait'});
+  if(q.length)desenhaOrdem(doc,c,cl,q);if(sr){if(q.length)doc.addPage([100,150],'portrait');desenhaRetalho(doc,c,calc(c),cl)}
+  const blob=doc.output('blob');loading(false);entregaPDF(new File([blob],`Enfesto ${c.cod}.pdf`,{type:'application/pdf'}),(ini?ini+' iniciado. Imprima: ':'Imprimir: ')+rot)
   }catch(e){loading(false);toast(e.message)}}
 
 /* ============ CLIENTES ============ */
