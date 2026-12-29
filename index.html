@@ -55,7 +55,7 @@ label{display:block;font-size:11px;color:var(--mut);margin:12px 0 5px;text-trans
 .step button{width:34px;height:34px;border:1px solid var(--line);border-radius:6px;background:#221f1b;color:var(--ink);font-size:18px}
 .step input{width:52px;border:0;background:transparent;text-align:center;padding:4px;font-weight:700}
 .lin{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid var(--line);border-radius:8px;padding:5px 5px 5px 10px;background:#141210;margin-bottom:6px}
-.lin .nm{display:flex;align-items:center;gap:7px;min-width:0}
+.lin>b,.lin .row>b{white-space:nowrap}.lin .nm{display:flex;align-items:center;gap:7px;min-width:0}
 .x{border:0;background:none;color:var(--bad);font-size:20px;padding:0 6px}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:20;display:flex;align-items:flex-end}
 .sheet>div{background:var(--bg);border-top:1px solid var(--acc);width:100%;max-width:640px;margin:0 auto;border-radius:16px 16px 0 0;max-height:93vh;overflow:auto;padding:18px 14px calc(28px + env(safe-area-inset-bottom))}
@@ -454,7 +454,7 @@ function novoPin(){const v=$('#npin').value.trim();if(!v)return;store('cor_pin',
 function voltaPortal(){const h=$('header');if(!h||$('#vpt'))return;const b=document.createElement('button');b.id='vpt';b.className='hb';b.textContent='← Voltar';b.onclick=()=>location.href='./';h.firstElementChild.prepend(b)}
 
 /* ---------- ATUALIZAÇÃO DENTRO DO APP ---------- */
-const VER='corte-v103';
+const VER='corte-v104';
 // só pede ao navegador para procurar versão nova; quando ela entra, o app recarrega sozinho (controllerchange)
 async function checaVersao(){try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}const b=$('#upd');b&&b.remove()}
 /* botão do topo: puxa os dados novos e, se tiver versão nova do app, já instala (recarrega sozinho) */
@@ -632,7 +632,7 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
       else h+=`<button class="btn" style="margin-top:12px" onclick="marca('${id}','${p.e}','${p.t}')">${esc(rotEt(p.e,p.t))}</button>`;
       if(p.e==='infesto'&&p.t==='i'&&(c.cores||[]).some(x=>+x.rolos>0))h+=`<button class="btn sec" onclick="fichaInfesto('${id}')">🖨 Ordem do infesto</button>`}
     /* corte pronto: mandar o PDF ou a mensagem com o resumo e a foto do risco (o cliente paga depois de receber; se falta pagar, a mensagem já leva o valor) */
-    else h+=`<button class="btn" style="margin-top:12px" onclick="enviaPDF('${id}',${adm&&!k.interno&&k.saldo>0.01?1:0})">📄 Enviar PDF para ${pn1}</button><button class="btn sec" onclick="enviaMsg('${id}')">💬 Enviar mensagem para ${pn1}</button>`}
+    else h+=`<button class="btn" style="margin-top:12px" onclick="enviaPDF('${id}',${adm&&!k.interno&&k.saldo>0.01?1:0})">📄 Enviar PDF para ${pn1}</button><button class="btn sec" onclick="enviaMsg('${id}')">💬 Mensagem no WhatsApp</button>`}
   // tecido e peças
   let tp='';
   if(k.cores.length)tp+=`<table><tr><th>Cor</th><th>Rolos</th><th>Folhas</th>${k.retT?'<th>Ret.</th>':''}${k.T.map(t=>`<th>${esc(t)}</th>`).join('')}<th>Total</th></tr>
@@ -680,11 +680,11 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
   if(adm){let d='';if(k.interno)d=`<div class="mut" style="font-size:13px">Seria ${brl(k.valor)}. Não cobra por peça: a despesa é dividida entre Manuel e Sandy.</div>`;
     else{d=`<div class="grid3"><div class="st"><span class="k">Valor</span><b style="font-size:17px">${brl(k.valor)}</b></div><div class="st"><span class="k">Pago</span><b style="font-size:17px">${brl(k.pago)}</b></div><div class="st"><span class="k">Saldo</span><b style="font-size:17px;color:${k.saldo>0.01?'var(--warn)':'var(--ok)'}">${brl(k.saldo)}</b></div></div>
       <div class="mut" style="font-size:13px;margin-top:8px">${n0(k.total)} peças × ${brl(k.preco)} = <b class="acc">${brl(k.valor)}</b></div>`
-      +((c.pags||[]).length?`<table style="margin-top:6px">${c.pags.map(p=>`<tr><td>${dbr(p.data)} · ${esc(p.forma||'')}</td><td>${brl(p.valor)} <button class="x" onclick="rmPag('${id}','${p.id}')">×</button></td></tr>`).join('')}</table>`:'')
+      +((c.pags||[]).length?`<table style="margin-top:6px">${c.pags.map(p=>`<tr><td onclick="fPag('${id}','${p.id}')">${dbr(p.data)} · ${esc(p.forma||'')} ${pilConta(p)}</td><td>${brl(p.valor)} <button class="x" onclick="rmPag('${id}','${p.id}')">×</button></td></tr>`).join('')}</table>`:'')
       +(k.saldo>0.01?`<button class="btn sec" onclick="fPag('${id}')">Registrar pagamento</button><button class="btn sec" onclick="cobrar('${id}')">📲 Cobrar no WhatsApp com o PDF</button>`:'')}
     h+=sec('pg','Pagamento',k.interno?'sócio':k.saldo>0.01?'falta '+brl(k.saldo):'pago',d)}
   // cliente e mais
-  let m=`<button class="btn sec" onclick="enviaPDF('${id}')">📄 Enviar PDF para ${pn1}</button>${k.total&&(c.retirado||p)?`<button class="btn sec" onclick="enviaMsg('${id}')">💬 Enviar mensagem para ${pn1}</button>`:''}`;
+  let m=`<button class="btn sec" onclick="enviaPDF('${id}')">📄 Enviar PDF para ${pn1}</button>${k.total&&(c.retirado||p)?`<button class="btn sec" onclick="enviaMsg('${id}')">💬 Mensagem no WhatsApp</button>`:''}`;
   if(!c.retirado&&!ehSocio(c))m+=`<button class="btn sec" onclick="avisaCli('${id}')">📲 Mandar link de acompanhamento</button>`;
   if(!c.retirado&&!k.retT&&etSt(c,'infesto').ok)m+=`<button class="btn sec" onclick="etqRetalho('${id}')">🖨 Etiqueta de retalho (pontas)</button>`;
   m+=`<button class="btn sec" onclick="retirar('${id}')">${gRet(c)?'Desfazer retirada':'Marcar como retirado'}</button>`;
@@ -875,11 +875,21 @@ async function enviaOc(id,oid){const c=corteDe(id),o=(c.ocorr||[]).find(x=>x.id=
   const t=`Olá, ${cl.nome}! Na inspeção do tecido do corte ${c.cod} (${c.modelo}) encontramos: ${o.desc||'uma ocorrência'}. Seguem as fotos. Podemos seguir com o corte assim? Só cortamos com a sua autorização.`;
   const bs=[];for(const f of o.fotos||[]){const b=await getFoto(f);if(b)bs.push(b)}compartilha(t,bs.map((b,i)=>b64File(b,'ocorrencia-'+(i+1)+'.jpg')),cl.tel)}
 let PG=null;
-function fPag(id){const k=calc(corteDe(id));PG={id};open_(`<h2>Pagamento</h2><div class="mut">Saldo ${brl(k.saldo)}</div>
-  <label>Valor</label><input id="pv" inputmode="decimal" value="${String(k.saldo).replace('.',',')}"><label>Data</label><input id="pd" type="date" value="${hoje()}">
-  <label>Forma</label><select id="pf"><option>Pix</option><option>Dinheiro</option><option>Transferência</option><option>Outro</option></select>
-  <button class="btn" onclick="salvaPag()">Registrar</button>`)}
-function salvaPag(){const v=num($('#pv').value);if(!(v>0))return toast('Valor');acao('push',{tab:'cortes',id:PG.id,campo:'pags',item:{id:uid(),valor:v,data:$('#pd').value||hoje(),forma:$('#pf').value}},false);close_();detCorte(PG.id)}
+/* em qual conta caiu o pagamento do cliente: 'e' empresa, 'm' Manuel, 's' Sandy, 'z' Eliezer.
+   No acerto, Sandy e Eliezer são o mesmo lado (o da sócia); o que está na conta da empresa ainda é dos dois. */
+const CONTAS=[['e','Empresa'],['m','Manuel'],['s','Sandy'],['z','Eliezer']],nmConta=k=>(CONTAS.find(x=>x[0]===k)||[])[1]||'';
+const pilConta=p=>`<span class="pill ${nmConta(p.conta)?'':'warn'}">${nmConta(p.conta)?'conta '+nmConta(p.conta):'em qual conta?'}</span>`;
+function somaContas(L){const t={e:0,m:0,s:0,z:0,q:0};L.forEach(p=>{t[nmConta(p.conta)?p.conta:'q']+=+p.valor||0});return t}
+function fPag(id,pid){const c=corteDe(id),k=calc(c),x=pid?(c.pags||[]).find(y=>y.id===pid):null,F=['Pix','Dinheiro','Transferência','Outro'];if(pid&&!x)return;PG={id,pid:x?pid:''};
+  open_(`<h2>${x?'Editar pagamento':'Pagamento'}</h2><div class="mut">${esc(c.cod)} · ${esc(cliDe(c.cli).nome)} · saldo ${brl(k.saldo)}</div>
+  <label>Valor</label><input id="pv" inputmode="decimal" value="${m2(x?x.valor:k.saldo)}">
+  <label>Caiu em qual conta?</label><div class="chips" id="pct">${CONTAS.map(([v,n])=>`<button type="button" class="${x&&x.conta===v?'on':''}" data-p="${v}" onclick="[...this.parentNode.children].forEach(b=>b.classList.toggle('on',b===this))">${n}</button>`).join('')}</div>
+  <label>Data</label><input id="pd" type="date" value="${x?x.data:hoje()}">
+  <label>Forma</label><select id="pf">${F.map(o=>`<option ${x&&x.forma===o?'selected':''}>${o}</option>`).join('')}</select>
+  <button class="btn" onclick="salvaPag()">${x?'Salvar':'Registrar'}</button>`)}
+function salvaPag(){const v=num($('#pv').value),conta=pagLe('pct');if(!(v>0))return toast('Valor');if(!conta)return toast('Diga em qual conta caiu');
+  const d={valor:v,data:$('#pd').value||hoje(),forma:$('#pf').value,conta},B={tab:'cortes',id:PG.id,campo:'pags'};
+  if(PG.pid)acao('upd',Object.assign(B,{iid:PG.pid,patch:d}),false);else acao('push',Object.assign(B,{item:Object.assign({id:uid()},d)}),false);close_();detCorte(PG.id)}
 async function rmPag(id,pid){if(await pergunta('Apagar este pagamento?'))acao('rm',{tab:'cortes',id,campo:'pags',iid:pid},false)}
 function cobrar(id){enviaPDF(id,1)}
 /* PDF do corte vai PARA O CLIENTE: o celular compartilha o arquivo com o texto (escolhe WhatsApp e o contato).
@@ -1217,7 +1227,7 @@ function vCaixa(){const[a,b]=faixa(),inR=d=>d&&d>=a&&d<=b,cfg=D.config;
   <div class="hint" style="margin:6px 0 10px">Faturado no período (cortes feitos): ${brl(kf.filter(k=>!k.interno).reduce((s,k)=>s+k.valor,0))}${vi?`<br>Cortes da LOGARI e da Sandy: seriam ${brl(vi)} (só referência, não entra no a receber)`:''}</div>
   ${CX.m!=='dia'&&Object.keys(dias).length?(()=>{const ds=[];for(let d=a;d<=b&&ds.length<62;d=dstr(new Date(new Date(d+'T12:00').getTime()+864e5)))ds.push(d);return`<div class="card"><div class="row sp"><span class="k">Recebido por dia</span><span class="mut" style="font-size:11.5px">toque numa barra</span></div>${lgBarras(ds.map(d=>Math.round((dias[d]||{r:0}).r)),{lab:i=>CX.m==='semana'?DSF[new Date(ds[i]+'T12:00').getDay()]:dbr(ds[i]).slice(0,5),tit:i=>dbr(ds[i])+(dias[ds[i]]&&dias[ds[i]].d?' · despesas '+brl(dias[ds[i]].d):''),fmt:v=>brl(v),fmtCurto:v=>v>=1000?(v/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+'k':n0(v),fd:i=>!util(new Date(ds[i]+'T12:00'))})}<details class="lgdet"><summary>Ver dia a dia ›</summary><table><tr><th>Dia</th><th>Recebido</th><th>Despesas</th><th>Resultado</th></tr>${Object.keys(dias).sort().map(d=>`<tr onclick="CX.m='dia';CX.ref='${d}';render()"><td>${dbr(d)}</td><td>${brl(dias[d].r)}</td><td>${brl(dias[d].d)}</td><td><b>${brl(dias[d].r-dias[d].d)}</b></td></tr>`).join('')}</table></details></div>`})():''}
   <div class="grid2"><button class="btn" onclick="fEquipe()">Equipe do dia</button><button class="btn sec" onclick="fDespesa()">Outra despesa</button></div>
-  <div class="k" id="cx-pag" style="margin:16px 0 6px">Recebimentos</div>${pags.length?pags.sort((p,q)=>q.data.localeCompare(p.data)).map(p=>`<div class="lin" onclick="detCorte('${p.cid}')"><span>${dbr(p.data)} · ${esc(p.cod)} · ${esc(p.cli)} <span class="mut">${esc(p.forma||'')}</span></span><b>${brl(p.valor)}</b></div>`).join(''):'<div class="mut">Nenhum</div>'}
+  <div class="k" id="cx-pag" style="margin:16px 0 6px">Recebimentos</div>${pags.length?(t=>`<div class="mut" style="font-size:13px;margin-bottom:8px">${[...CONTAS.filter(x=>t[x[0]]).map(([k,n])=>`${n} <b style="color:var(--ink)">${brl(t[k])}</b>`),...(t.q?[`<span style="color:var(--warn)">falta marcar a conta ${brl(t.q)}</span>`]:[])].join(' · ')}</div>`)(somaContas(pags)):''}${pags.length?pags.sort((p,q)=>q.data.localeCompare(p.data)).map(p=>`<div class="lin" onclick="fPag('${p.cid}','${p.id}')"><span>${dbr(p.data)} · ${esc(p.cod)} · ${esc(p.cli)} <span class="mut">${esc(p.forma||'')}</span> ${pilConta(p)}</span><b>${brl(p.valor)}</b></div>`).join(''):'<div class="mut">Nenhum</div>'}
   <div class="k" id="cx-desp" style="margin:16px 0 6px">Despesas</div>${alg?`<div class="lin" style="cursor:default"><span>Aluguel fixo · ${brl(alugMes()/diasUteis(+a.slice(0,4),+a.slice(5,7)))}/dia × ${alugDias(a,b)} dia${alugDias(a,b)>1?'s':''} <span class="pill">metade cada</span></span><b>${brl(alg)}</b></div>`:''}${des.length?des.sort((p,q)=>q.data.localeCompare(p.data)).map(x=>`<div class="lin" onclick="fDespesa('${x.id}')"><span>${dbr(x.data)} · ${ehEq(x)&&x.desc?esc(x.desc):esc(x.tipo)+(x.desc?' · '+esc(x.desc):'')} <span class="pill ${x.pagou?'':'warn'}">${x.pagou?'pagou '+esc(nmPag(x.pagou)):'quem pagou?'}</span></span><span class="row"><b>${brl(x.valor)}</b><button class="x" onclick="event.stopPropagation();(async()=>{if(await pergunta('Apagar despesa?'))acao('del',{tab:'despesas',id:'${x.id}'},false)})()">×</button></span></div>`).join(''):'<div class="mut">Nenhuma</div>'}
   <div class="k" id="cx-rec" style="margin:16px 0 6px">A receber (todos os cortes)</div>${ar.length?ar.map(x=>`<div class="lin" onclick="detCorte('${x.c.id}')"><span>${esc(x.c.cod)} · ${esc(cliDe(x.c.cli).nome)} <span class="pill ${x.c.retirado?'bad':'pe'}">${x.c.retirado?'retirado':status(x.c).t}</span></span><b>${brl(x.k.saldo)}</b></div>`).join(''):'<div class="mut">Tudo recebido</div>'}
   <h3 id="cx-aj" style="margin:22px 0 6px;font:700 13px var(--serif);color:var(--acc);letter-spacing:1px">AJUSTES DO CORTE</h3>
@@ -1282,26 +1292,30 @@ function vFinanceiro(){if(!ADM())return'<div class="empty">Só os sócios veem e
   const dono=c=>{const n=nrm2((cliDe(c.cli)||{}).nome);return n==='logari'?'m':n==='sandy'?'s':''};
   const pc={c:0,m:0,s:0};let F=0;fat.forEach((c,i)=>{const k=kf[i],d=dono(c);pc[d||'c']+=k.total||0;if(!d)F+=k.valor||0});
   const P=pc.c+pc.m+pc.s,cpp=P?dsp/P:0,cppT=P?(dsp+AL)/P:0,cM=pc.m?cpp+AL/2/pc.m:0,cS=pc.s?cpp+AL/2/pc.s:0,cC=pc.c*cpp,L=F-cC,parM=pc.m*cpp+cC/2,parS=pc.s*cpp+cC/2;
-  const pm=des.filter(x=>x.pagou==='m').reduce((s,x)=>s+(+x.valor||0),0),ps=des.filter(x=>x.pagou==='s').reduce((s,x)=>s+(+x.valor||0),0),sq=dsp-pm-ps,dif=pm-parM;
+  const pm=des.filter(x=>x.pagou==='m').reduce((s,x)=>s+(+x.valor||0),0),ps=des.filter(x=>x.pagou==='s').reduce((s,x)=>s+(+x.valor||0),0),sq=dsp-pm-ps;
+  /* recebido dos clientes no mês: cada sócio tem direito à metade; quem recebeu a mais na própria conta deve a diferença */
+  const RP=[];D.cortes.forEach(c=>{if(!dono(c))(c.pags||[]).forEach(p=>{if(inM(p.data))RP.push(p)})});
+  const RC=somaContas(RP),rS=RC.s+RC.z,mR=(RC.m+rS)/2,dif=pm-parM-(RC.m-mR);
   const pmed=pc.c?F/pc.c:0,mg=pmed-cpp,IV=(D.despesas||[]).filter(x=>ehInv(x)&&inM(x.data)).reduce((s,x)=>s+(+x.valor||0),0);
   const gr={};des.forEach(x=>{const k=ehEq(x)?'Equipe do dia':(x.tipo||'Outros');gr[k]=(gr[k]||0)+(+x.valor||0)});
   const ln=(a,b,f)=>`<div class="lin" style="cursor:default${f?';font-weight:700':''}"><span>${a}</span><b>${b}</b></div>`;
 
-  const st=hj<pb?`Fecha ${dbr(pb)}`:hj===pb?'Fecha hoje':'Fechado',res=!dsp?'Sem despesas no mês':sq>0.01?'Falta marcar quem pagou':Math.abs(dif)<0.01?'Tudo acertado':dif>0?`${nS} deve <b>${brl(dif)}</b> a Manuel`:`Manuel deve <b>${brl(-dif)}</b> a ${nS}`;
+  const st=hj<pb?`Fecha ${dbr(pb)}`:hj===pb?'Fecha hoje':'Fechado',res=!dsp&&!RP.length?'Sem despesas no mês':sq>0.01?'Falta marcar quem pagou':RC.q>0.01?'Falta marcar em qual conta caiu':Math.abs(dif)<0.01?'Tudo acertado':dif>0?`${nS} deve <b>${brl(dif)}</b> a Manuel`:`Manuel deve <b>${brl(-dif)}</b> a ${nS}`;
   const LQ=L-IV,cor=v=>v<0?'var(--bad)':'var(--acc)',pct=v=>P?Math.max(v/P*100,v?2:0):0;
   const GR=Object.entries(gr).sort((a,b)=>b[1]-a[1]);if(AL)GR.push(['Aluguel · meio a meio',AL,1]);const gmax=Math.max(1,...GR.map(g=>g[1]));
   const det=(t,h)=>`<details class="lgdet fn-det"><summary>${t}</summary>${h}</details>`;
   return`<div class="row sp" style="margin:2px 0 12px"><button class="btn sm sec" onclick="fnAnda(-1)">‹</button><div style="text-align:center"><b class="mid">${titulo}</b><div><span class="pill ${hj===pb?'warn':''}">${st}</span></div></div><button class="btn sm sec" onclick="fnAnda(1)">›</button></div>
   <div class="card fn-hero" id="cx-fech"><div class="k">Acerto do mês</div><div class="fn-res">${res}</div>
    <div class="grid2" style="margin-top:12px"><div><div class="k">Manuel leva</div><b class="mid" style="color:${cor(LQ)}">${brl(LQ/2)}</b></div><div><div class="k">${nS} leva</div><b class="mid" style="color:${cor(LQ)}">${brl(LQ/2)}</b></div></div>
-   ${sq>0.01?`<div class="pill warn" style="margin-top:10px">${brl(sq)} em despesas sem quem pagou</div>`:''}</div>
+   ${sq>0.01?`<div class="pill warn" style="margin-top:10px">${brl(sq)} em despesas sem quem pagou</div>`:''}${RC.q>0.01?`<button class="pill warn" style="margin-top:10px;font:inherit" onclick="CX.m='mes';CX.ref='${pb}';irA('caixa','cx-pag')">${brl(RC.q)} recebidos sem a conta · marcar ›</button>`:''}</div>
   <div class="grid3 fn-kpi" style="margin:12px 0"><div class="st" id="fn-custo"><span class="k">Custo/peça</span><b>${P?r3(cpp):'—'}</b></div><div class="st"><span class="k">Cobrado/peça</span><b>${pc.c?r3(pmed):'—'}</b></div><div class="st"><span class="k">Sobra/peça</span><b style="color:${cor(mg)}">${pc.c?r3(mg):'—'}</b></div></div>
   <div class="card"><div class="row sp"><span class="k">Peças cortadas</span><b>${n0(P)}</b></div>
    <div class="fbar" style="margin:10px 0 8px"><i style="width:${pct(pc.c)}%;background:var(--acc)"></i><i style="width:${pct(pc.m)}%;background:#7fae6c"></i><i style="width:${pct(pc.s)}%;background:#6f8fd0"></i></div>
    <div class="fleg"><span><i style="background:var(--acc)"></i>Clientes ${n0(pc.c)}</span><span><i style="background:#7fae6c"></i>Manuel ${n0(pc.m)}</span><span><i style="background:#6f8fd0"></i>${nS} ${n0(pc.s)}</span></div></div>
   <div class="card"><div class="row sp"><span class="k">Para onde foi o dinheiro</span><b>${brl(dsp+AL)}</b></div>
    ${GR.length?GR.map(([k,v,al])=>`<div class="hb2"><div class="row sp"><span>${esc(k)}</span><b>${brl(v)}</b></div><div class="hb2t"><i style="width:${v/gmax*100}%;${al?'background:#ffffff38':''}"></i></div></div>`).join(''):'<div class="mut" style="margin-top:8px">Nenhuma despesa no mês</div>'}</div>
-  ${det('Como saiu o acerto',`<table><tr><th></th><th>Manuel</th><th>${nS}</th></tr><tr><td>Corte próprio a custo</td><td>${brl(pc.m*cpp)}</td><td>${brl(pc.s*cpp)}</td></tr><tr><td>½ custo dos clientes</td><td>${brl(cC/2)}</td><td>${brl(cC/2)}</td></tr><tr class="tot"><td>Parte de cada um</td><td>${brl(parM)}</td><td>${brl(parS)}</td></tr><tr><td>Já pagou</td><td>${brl(pm)}</td><td>${brl(ps)}</td></tr></table>
+  ${det('Como saiu o acerto',`<table><tr><th></th><th>Manuel</th><th>${nS}</th></tr><tr><td>Corte próprio a custo</td><td>${brl(pc.m*cpp)}</td><td>${brl(pc.s*cpp)}</td></tr><tr><td>½ custo dos clientes</td><td>${brl(cC/2)}</td><td>${brl(cC/2)}</td></tr><tr class="tot"><td>Parte de cada um</td><td>${brl(parM)}</td><td>${brl(parS)}</td></tr><tr><td>Já pagou</td><td>${brl(pm)}</td><td>${brl(ps)}</td></tr>${RP.length?`<tr><td>Recebeu dos clientes</td><td>${brl(RC.m)}</td><td>${brl(rS)}</td></tr><tr><td>Metade de cada um</td><td>${brl(mR)}</td><td>${brl(mR)}</td></tr>`:''}<tr class="tot"><td>A receber (+) ou a pagar (−)</td><td>${brl(dif)}</td><td>${brl(-dif)}</td></tr></table>
+   ${RC.z?`<div class="hint">Do lado de ${nS}: Sandy ${brl(RC.s)} e Eliezer ${brl(RC.z)}.</div>`:''}${RC.e?`<div class="hint">Na conta da empresa: ${brl(RC.e)}. É dos dois e não entra no acerto.</div>`:''}
    <table style="margin-top:10px"><tr><td>Faturado dos clientes</td><td>${brl(F)}</td></tr><tr><td>− custo das peças deles</td><td>${brl(cC)}</td></tr>${IV?`<tr><td>− investimentos e manutenção</td><td>${brl(IV)}</td></tr>`:''}<tr class="tot"><td>Lucro para dividir</td><td>${brl(LQ)}</td></tr></table>`)}
   ${det('Custo com o aluguel',`<table><tr><th></th><th>Peças</th><th>Custo/peça</th></tr><tr><td>Geral</td><td>${n0(P)}</td><td>${P?r3(cppT):'—'}</td></tr><tr><td>Manuel</td><td>${n0(pc.m)}</td><td>${pc.m?r3(cM):'—'}</td></tr><tr><td>${nS}</td><td>${n0(pc.s)}</td><td>${pc.s?r3(cS):'—'}</td></tr><tr class="tot"><td>Lucro dos clientes − aluguel</td><td colspan="2" style="color:${cor(L-AL)}">${brl(L-AL)}</td></tr></table>`)}
   ${det(`Custo de cada corte (${fat.length})`,fat.length?`<table><tr><th>Corte</th><th>Peças</th><th>Custo</th><th>Sobra</th></tr>${fat.map((c,i)=>{const k=kf[i],d=dono(c),cu=(k.total||0)*cpp;return`<tr onclick="detCorte('${c.id}')"><td>${esc(c.cod)} <span class="mut">${esc(cliDe(c.cli).nome)}</span></td><td>${n0(k.total)}</td><td>${brl(cu)}</td><td>${d?'sócio':`<b style="color:${cor(k.valor-cu)}">${brl(k.valor-cu)}</b>`}</td></tr>`}).join('')}</table>`:'<div class="mut">Nenhum corte</div>')}
