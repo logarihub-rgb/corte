@@ -454,7 +454,7 @@ function novoPin(){const v=$('#npin').value.trim();if(!v)return;store('cor_pin',
 function voltaPortal(){const h=$('header');if(!h||$('#vpt'))return;const b=document.createElement('button');b.id='vpt';b.className='hb';b.textContent='← Voltar';b.onclick=()=>location.href='./';h.firstElementChild.prepend(b)}
 
 /* ---------- ATUALIZAÇÃO DENTRO DO APP ---------- */
-const VER='corte-v112';
+const VER='corte-v113';
 // só pede ao navegador para procurar versão nova; quando ela entra, o app recarrega sozinho (controllerchange)
 async function checaVersao(){try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}const b=$('#upd');b&&b.remove()}
 /* botão do topo: puxa os dados novos e, se tiver versão nova do app, já instala (recarrega sozinho) */
@@ -516,7 +516,7 @@ const IC={financeiro:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-
  clientes:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.6 5.2"/></svg>',
  links:'<svg viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>',caixa:'<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/></svg>'};
 function ir(t,v){if(!v&&t!==TAB)DE[t]=TAB;TAB=t;history.pushState({t},'');render();scrollTo(0,0)}
-window.addEventListener('popstate',e=>{if($('.sheet')){close_(true);history.pushState({t:TAB},'');return}TAB=(e.state&&e.state.t)||'hoje';render()});
+window.addEventListener('popstate',e=>{/* a janela do PDF fica por cima: o voltar do celular fecha ela primeiro */const pf=$('#pdfSheet');if(pf){pf.remove();history.pushState({t:TAB},'');return}if($('.sheet')){close_(true);history.pushState({t:TAB},'');return}TAB=(e.state&&e.state.t)||'hoje';render()});
 function render(){if(!D)return;const cpF=document.activeElement&&document.activeElement.id==='cpin';
   const tabs=[['hoje','Início'],['fila','Fila'],['cortes','Cortes'],['clientes','Clientes'],ADM()&&['financeiro','Financeiro'],['mais','Mais']].filter(Boolean);
   const aba=ABAS.includes(TAB)?TAB:ABAS.includes(DE[TAB])?DE[TAB]:(LGNAV[TAB]||TAB);$('#nav').innerHTML=tabs.map(([k,n])=>`<button class="${aba===k?'on':''}" onclick="${k==='cortes'?"FC.f='todos';":''}ir('${k}')">${IC[k]}${n}</button>`).join('');
@@ -530,7 +530,7 @@ function open_(html,fn){close_(true);const s=document.createElement('div');s.cla
 function reLater(fn){const sh=$('.sheet');clearTimeout(window._rl);window._rl=setTimeout(function t(){/* a pessoa já passou para outra tela: a antiga não pode voltar por cima */if($('.sheet')!==sh)return;const a=document.activeElement;if(a&&a.tagName==='INPUT'&&a.closest('.sheet')){a.addEventListener('blur',()=>{clearTimeout(window._rl);window._rl=setTimeout(t,80)},{once:true});return}fn()},80)}
 /* no iPhone o toque num botão não tira a pessoa do campo: fecha o campo antes, para o último número digitado valer */
 document.addEventListener('click',e=>{const a=document.activeElement;if(a&&a.tagName==='INPUT'&&a.closest('.sheet')&&e.target.closest('button'))a.blur()},true);
-function reopen(html){const s=$('.sheet>div');if(!s)return;const y=s.scrollTop;s.innerHTML=html;s.scrollTop=y;carregaFotos()}
+function reopen(html){const s=$('.sheet>div');if(!s)return;const y=s.scrollTop,x=s.querySelector(':scope>.lg-x');s.innerHTML=html;if(x)s.prepend(x);s.scrollTop=y;carregaFotos()}
 function close_(nohist){const s=$('.sheet');if(s)s.remove();SHEETFN=null}
 
 /* ============ HELPERS DE DADOS ============ */
@@ -808,7 +808,7 @@ async function salvaCorte(){const F=FORM;
 function chave(){return Math.random().toString(36).slice(2,8)+Math.random().toString(36).slice(2,6)}
 
 /* ============ LEITURA DO RISCO POR FOTO (OCR no aparelho) ============ */
-function loadScript(src){return new Promise((ok,er)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>er(new Error('Sem conexão para carregar o leitor'));document.head.appendChild(s)})}
+function loadScript(src){return new Promise((ok,er)=>{if(document.querySelector(`script[src="${src}"]`))return ok();const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>{s.remove();/* sem isto, a próxima tentativa achava que já tinha carregado */er(new Error('Sem conexão. Tente de novo quando a internet voltar'))};document.head.appendChild(s)})}
 async function lerRisco(file){if(!file)return;try{FORM._fotoB64=await reduzir(file,1400,.8)}catch(e){return toast('Foto inválida')}reopen(htmlForm());
   try{loading(true,'Lendo o risco…');await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
     const big=await reduzir(file,2400,.92);const r=await Tesseract.recognize(big,'por');const o=parseRisco(r.data.text||'');let n=0;
