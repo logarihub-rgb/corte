@@ -177,7 +177,7 @@ input,select,textarea{font-size:17px!important;min-height:46px;border-radius:12p
 .cp-n{display:flex;gap:8px;margin-bottom:10px}.cp-n input{flex:1;min-width:0}.cp-n .btn{min-width:50px;font-size:24px!important;padding:0}
 .cp-i{display:flex;align-items:stretch;border-top:1px solid var(--line)}.cp-i:first-child{border-top:0}
 .cp-t{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:50px;padding:8px 0 8px 14px;border:0;background:none;color:var(--ink);font:inherit;font-size:16px;text-align:left}
-.cp-t span{overflow-wrap:anywhere}.cp-t small{display:block;color:var(--mut);font-size:12px}
+.cp-l{align-self:center;flex:none;min-height:40px;display:flex;align-items:center;padding:0 12px;margin-left:8px;border:1px solid var(--acc);border-radius:10px;color:var(--acc);font-weight:700;font-size:14px;text-decoration:none}.cp-t span{overflow-wrap:anywhere}.cp-t small{display:block;color:var(--mut);font-size:12px}
 .cp-t i{width:24px;height:24px;border-radius:50%;border:2px solid var(--mut);flex:none;display:flex;align-items:center;justify-content:center}
 .cp-i.ok .cp-t i{background:var(--acc);border-color:var(--acc)}.cp-i.ok .cp-t i::after{content:'✓';font:800 14px/1 system-ui;color:var(--acc-ink)}
 .cp-i.ok .cp-t{color:var(--mut)}.cp-e{width:48px;border:0;background:none;color:var(--mut);font-size:18px}
@@ -479,7 +479,7 @@ function novoPin(){const v=$('#npin').value.trim();if(!v)return;store('cor_pin',
 function voltaPortal(){const h=$('header');if(!h||$('#vpt'))return;const b=document.createElement('button');b.id='vpt';b.className='hb';b.textContent='← Voltar';b.onclick=()=>location.href='./';h.firstElementChild.prepend(b)}
 
 /* ---------- ATUALIZAÇÃO DENTRO DO APP ---------- */
-const VER='corte-v115';
+const VER='corte-v116';
 // só pede ao navegador para procurar versão nova; quando ela entra, o app recarrega sozinho (controllerchange)
 async function checaVersao(){try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}const b=$('#upd');b&&b.remove()}
 /* botão do topo: puxa os dados novos e, se tiver versão nova do app, já instala (recarrega sozinho) */
@@ -630,8 +630,15 @@ function avisaCli(id,tipo){const c=corteDe(id);if(!c)return;let cl=cliDe(c.cli);
   if(!cl.chave){if(!ADM())return toast('Este cliente ainda não tem link. Peça a um sócio para gerar em Links.');const rec=Object.assign({},cl,{chave:chave()});acao('put',{tab:'clientes',rec},false);cl=rec}
   const nm=cl.nome&&cl.nome!=='?'?' '+cl.nome.split(' ')[0]:'',ref=c.modelo?' ('+c.modelo+')':'';
   const t=tipo==='descanso'?`Olá${nm}! O tecido do seu corte ${c.cod}${ref} começou a descansar aqui na Sandel. Você acompanha cada etapa em tempo real por este link:\n${linkPortal(cl)}`
+    :tipo==='infesto'?`Olá${nm}! O enfesto do seu corte ${c.cod}${ref} começou aqui na Sandel. Você acompanha cada etapa em tempo real por este link:\n${linkPortal(cl)}`
     :`Olá${nm}! Acompanhe o seu corte ${c.cod}${ref} na Sandel em tempo real por este link:\n${linkPortal(cl)}`;
   location.href='https://wa.me/?text='+encodeURIComponent(t)}
+/* 30/12/2026 (Manuel): ao iniciar o enfesto já aparece o botão de mandar o link para o cliente acompanhar (não vale para Logari/Sandy nem para retalho, que segue no link do corte principal) */
+const temLinkCli=c=>!!c&&!c.pai&&!c.retirado&&!ehSocio(c);
+function botLinkEnf(id){const c=corteDe(id),n=esc((cliDe(c.cli).nome||'o cliente').split(' ')[0]);return`<button class="btn" id="lkEnf" onclick="avisaCli('${id}','infesto')">💬 Mandar link para ${n}</button>`}
+function pedeLinkEnf(id){const c=corteDe(id);if(!temLinkCli(c))return;const old=$('#pdfSheet');if(old)old.remove();const snk=$('#snk');if(snk)snk.remove();
+  const ov=document.createElement('div');ov.className='sheet';ov.id='pdfSheet';ov.style.zIndex=48;ov.innerHTML=`<div><h2>Enfesto iniciado</h2><div class="hint" style="margin:8px 0">Mande o link para o cliente acompanhar o corte ${esc(c.cod)}.</div>${botLinkEnf(id)}<button class="btn sec" id="pdfX">Fechar</button></div>`;
+  document.body.appendChild(ov);ov.onclick=e=>{if(e.target===ov)ov.remove()};$('#pdfX').onclick=()=>ov.remove()}
 function pedeAviso(id){const c=corteDe(id);if(!c||ehSocio(c))return;
   open_(`<h2>Descanso iniciado</h2><div class="mut">${esc(c.cod)} · ${esc(cliDe(c.cli).nome)}</div>
   <div class="hint" style="margin-top:10px">Avise o cliente que o tecido começou a descansar. A mensagem já vai com o link para ele acompanhar.</div>
@@ -672,8 +679,8 @@ function htmlPasso(id){const c=corteDe(id);if(!c)return'';if(c.retirado)return h
       +`<button class="btn pg" data-sem-ok onclick="enviaPDF('${id}',${ADM()&&!k.interno&&k.saldo>0.01?1:0})">📄 Enviar PDF para ${nm}</button><div class="duo"><button class="btn sec" onclick="enviaPDF('${id}',${ADM()&&!k.interno&&k.saldo>0.01?1:0},1)">🖼 Foto do PDF</button><button class="btn sec" onclick="enviaMsg('${id}')">💬 Mensagem</button></div><button class="btn sec" style="margin-top:20px" onclick="retirar('${id}')">📦 Marcar como retirado</button>`}
   else if(p.e==='descanso')h+=p.t==='i'?cab('Solte o tecido para descansar')+lista(['Confira os rolos: <b>'+(c.cores||[]).map(x=>`${x.rolos} ${esc(x.cor)}`).join(', ')+'</b>.','Solte um rolo de cada vez. Nunca junte duas cores.','Olhe se tem mancha, sujeira ou estria.'])+G('descanso','i','Iniciar descanso')+imp+def
       :cab('Tecido descansando')+correndo(st)+lista(['Não mexa no tecido enquanto descansa.','Quando terminar o descanso, toque no botão dourado.'])+G('descanso','f','Finalizar descanso')+imp+(ehSocio(c)?'':`<button class="btn sec" onclick="avisaCli('${id}','descanso')">💬 Avisar o cliente que começou</button>`)+def;
-  else if(p.e==='infesto')h+=p.t==='i'?cab('Pronto para o enfesto')+lista(['Deixe a mesa livre e os rolos por perto.',rot?`Toque no botão dourado. Na hora abre para imprimir: <b>${rot}</b>.`:'Vai começar a estender? Toque no botão dourado.'])+G('infesto','i','Iniciar enfesto')+def
-      :cab('Estenda na ordem do papel')+correndo(st)+lista(['Pegue a ordem do enfesto impressa e comece pelo nº 1.',rot.includes('retalho')?'A <b>etiqueta de retalho</b> vai no saco das pontas.':'','Todas as folhas com a <b>frente para o mesmo lado</b>. Sem vai e volta.','Terminou um rolo, marque a caixinha dele no papel.','Acabou o último rolo, toque no botão dourado.'])+G('infesto','f','Finalizar enfesto')+imp+def+((c.cores||[]).length>1?`<h3>Ordem dos rolos</h3>${seqHtml(c.cores)}`:'');
+  else if(p.e==='infesto')h+=p.t==='i'?cab('Pronto para o enfesto')+lista(['Deixe a mesa livre e os rolos por perto.',rot?`Toque no botão dourado. Na hora abre para imprimir: <b>${rot}</b>.`:'Vai começar a estender? Toque no botão dourado.',temLinkCli(c)?`Na mesma janela, mande o link para ${nm} acompanhar.`:''])+G('infesto','i','Iniciar enfesto')+def
+      :cab('Estenda na ordem do papel')+correndo(st)+lista(['Pegue a ordem do enfesto impressa e comece pelo nº 1.',rot.includes('retalho')?'A <b>etiqueta de retalho</b> vai no saco das pontas.':'','Todas as folhas com a <b>frente para o mesmo lado</b>. Sem vai e volta.','Terminou um rolo, marque a caixinha dele no papel.','Acabou o último rolo, toque no botão dourado.'])+G('infesto','f','Finalizar enfesto')+imp+(temLinkCli(c)?`<button class="btn sec" onclick="avisaCli('${id}','infesto')">💬 Mandar link para ${nm}</button>`:'')+def+((c.cores||[]).length>1?`<h3>Ordem dos rolos</h3>${seqHtml(c.cores)}`:'');
   else if(p.e==='corte'&&p.t==='i')h+=falta?`<div class="ps-pare"><b>NÃO CORTE AINDA</b><span>${nm} ainda não pagou. Chame o Manuel ou a Sandy.</span></div><button class="btn sec" onclick="marca('${id}','corte','i')">Já pagou? Conferir de novo e iniciar</button>`
       :semRisco?cab('Preencha o risco')+lista(['Tire uma foto do risco. O app lê os números.','Confira modelo, medidas e encaixes e toque em Salvar.'])+`<button class="btn pg" data-sem-ok onclick="fParte('${id}','risco')">📷 Preencher o risco</button><button class="btn sec" onclick="marca('${id}','corte','i')">Preencher depois e iniciar o corte</button>`
       :cab('Pronto para cortar')+lista(['Tire os papagaios e entregue para quem vai contar.','Vai ligar a máquina? Toque no botão dourado antes.'])+G('corte','i','Iniciar corte');
@@ -1252,11 +1259,13 @@ const rotIniEnf=(c,e)=>{const x=impDe(c,e);return[x.o?'ordem do enfesto':'',x.r?
 /* reimpressão na própria etapa Enfesto (no descanso e no enfesto o botão já está no topo: a etiqueta de retalho pode sair desde o início) */
 function impEnf(c,p){if(c.retirado||(p&&(p.e==='descanso'||p.e==='infesto')))return'';const o=ordemEnf(c).length,r=semRetalho(c);if(!o&&!r)return'';
   return`<div class="row" style="gap:8px;padding:8px 0;border-bottom:1px solid var(--line)">${o?`<button class="btn sm sec" style="flex:1;margin:0;min-height:44px" onclick="fichaInfesto('${c.id}')">🖨 Ordem do enfesto</button>`:''}${r?`<button class="btn sm sec" style="flex:1;margin:0;min-height:44px" onclick="etqRetalho('${c.id}')">🖨 Etiqueta de retalho</button>`:''}</div>`}
-async function imprimeIniEnf(id,e,ini){const c=corteDe(id);if(!c)return;const x=impDe(c,e),q=x.o?ordemEnf(c):[],sr=x.r,cl=cliDe(c.cli)||{},rot=rotIniEnf(c,e);if(!rot)return;
+async function imprimeIniEnf(id,e,ini){const c=corteDe(id);if(!c)return;const x=impDe(c,e),q=x.o?ordemEnf(c):[],sr=x.r,cl=cliDe(c.cli)||{},rot=rotIniEnf(c,e);if(!rot){if(ini)pedeLinkEnf(id);return}
   loading(true,'Gerando '+rot+'…');try{const J=await libPDF(),doc=new J({unit:'mm',format:[100,150],orientation:'portrait'});
   if(q.length)desenhaOrdem(doc,c,cl,q);if(sr){if(q.length)doc.addPage([100,150],'portrait');desenhaRetalho(doc,c,calc(c),cl)}
-  const blob=doc.output('blob');loading(false);entregaPDF(new File([blob],`${q.length?'Ordem do enfesto':'Etiqueta de retalho'} ${c.cod}.pdf`,{type:'application/pdf'}),(ini?ini+' iniciado. Imprima: ':'Imprimir: ')+rot)
-  }catch(e){loading(false);toast(e.message)}}
+  const blob=doc.output('blob');loading(false);entregaPDF(new File([blob],`${q.length?'Ordem do enfesto':'Etiqueta de retalho'} ${c.cod}.pdf`,{type:'application/pdf'}),(ini?ini+' iniciado':'Imprimir: '+rot));
+  if(ini){const f=$('#pdfSheet>div'),m=f.querySelector('.mut'),lk=temLinkCli(corteDe(id));m.className='hint';m.style.margin='8px 0';m.innerHTML=`${lk?'<b>1.</b> ':''}Imprima: ${rot}.`;
+    if(lk)$('#pdfX').insertAdjacentHTML('beforebegin',`<div class="hint" style="margin:18px 0 8px"><b>2.</b> Mande o link para o cliente acompanhar o corte ${esc(c.cod)}.</div>${botLinkEnf(id)}`)}
+  }catch(er){loading(false);toast(er.message);if(ini)pedeLinkEnf(id)}}
 
 /* ============ CLIENTES ============ */
 function vClientes(){const L=(D.clientes||[]).slice().sort((a,b)=>a.nome.localeCompare(b.nome));
@@ -1988,7 +1997,8 @@ function precisaHTML(ocs,pr){const a=ADM(),L=[];
   if(!L.length)return '';
   return `<div class="lg-prec"><b>Precisa de você</b>`+L.map(([c,t,d,on])=>`<button class="lg-prec-i" style="--c:${c}" onclick="${on}"><b>${esc(t)}</b><small>${esc(d)}</small></button>`).join('')+`</div>`}
 /* ===== Lista de compras (sócios e equipe): cada item é uma linha própria na CONFIG (cmp_<id>), para duas pessoas mexerem ao mesmo tempo sem uma apagar a outra ===== */
-const CP_G=['Corte','Galpão','Outros'];let CPT='',CPG='Corte';
+const CP_G=['Material de corte','Embalagem e limpeza','Espaço da equipe','Elétrica','Serralheria e mármore','Orçar à parte','Corte','Galpão','Outros'],CP_ADD=CP_G.filter(g=>g!=='Corte'&&g!=='Galpão');let CPT='',CPG='Material de corte';
+function cpUrl(u){return /^https:\/\/[a-z0-9.-]*(mercadolivre\.com\.br|shopee\.com\.br)\//.test(String(u||''))?u:''}
 function cpLista(){const L=[];Object.entries((D&&D.config)||{}).forEach(([k,v])=>{if(k.indexOf('cmp_')!==0||!v)return;try{const x=typeof v==='string'?JSON.parse(v):v;if(x&&x.t)L.push(Object.assign({k,g:'Outros'},x,{g:CP_G.includes(x.g)?x.g:'Outros'}))}catch(e){}});return L.sort((a,b)=>(a.o||0)-(b.o||0))}
 function cpFalta(){return cpLista().filter(x=>!x.d).length}
 function abreCompras(){ir('compras');carregar()}
@@ -1999,10 +2009,10 @@ function cpMais(){const i=$('#cpin'),t=(i?i.value:CPT).trim().slice(0,120);if(!t
 function cpTic(k){const x=cpLista().find(y=>y.k===k);if(!x)return;if(x.d){delete x.d;delete x.dp}else{x.d=hoje();x.dp=D.user.nome}cpGrava(x)}
 function cpEdita(k){const x=cpLista().find(y=>y.k===k);if(!x)return;pedeValor('Item da lista (apague o texto para tirar da lista)',x.t).then(v=>{if(v===null)return;v=v.trim().slice(0,120);const a=cpLista().find(y=>y.k===k)||x;if(!v)acao('cfg',{k,v:''},false);else if(v!==a.t){a.t=v;cpGrava(a)}})}
 async function cpLimpa(){const L=cpLista().filter(x=>x.d);if(!L.length||!await pergunta('Tirar da lista '+(L.length>1?'os '+L.length+' itens já comprados':'o item já comprado')+'?','Tirar'))return;L.forEach(x=>acao('cfg',{k:x.k,v:''},false))}
-function cpRow(x){return `<div class="cp-i${x.d?' ok':''}"><button type="button" class="cp-t" role="checkbox" aria-checked="${!!x.d}" onclick="cpTic('${esc(x.k)}')"><i></i><span>${esc(x.t)}${x.d&&x.dp?`<small>${esc(x.dp)} · ${dbr(x.d)}</small>`:''}</span></button><button type="button" class="cp-e" aria-label="Editar ${esc(x.t)}" onclick="cpEdita('${esc(x.k)}')">✎</button></div>`}
+function cpRow(x){return `<div class="cp-i${x.d?' ok':''}"><button type="button" class="cp-t" role="checkbox" aria-checked="${!!x.d}" onclick="cpTic('${esc(x.k)}')"><i></i><span>${esc(x.t)}${x.d&&x.dp?`<small>${esc(x.dp)} · ${dbr(x.d)}</small>`:!x.d&&x.p?`<small>${esc(x.p)}</small>`:''}</span></button>${!x.d&&cpUrl(x.l)?`<a class="cp-l" href="${esc(x.l)}" target="_blank" rel="noopener" aria-label="Comprar ${esc(x.t)}">Comprar</a>`:''}<button type="button" class="cp-e" aria-label="Editar ${esc(x.t)}" onclick="cpEdita('${esc(x.k)}')">✎</button></div>`}
 function vCompras(){const L=cpLista(),f=L.filter(x=>!x.d),d=L.filter(x=>x.d).sort((a,b)=>String(b.d).localeCompare(String(a.d)));
   return `<div class="lgx-c"><form class="cp-n" onsubmit="event.preventDefault();cpMais()"><input id="cpin" placeholder="O que precisa comprar?" value="${esc(CPT)}" oninput="CPT=this.value" autocomplete="off" enterkeyhint="done" maxlength="120"><button class="btn sm" type="submit" aria-label="Adicionar">+</button></form>
-  <div class="chips">${CP_G.map(g=>`<button type="button" class="${CPG===g?'on':''}" onclick="CPG='${g}';render()">${g}</button>`).join('')}</div>
+  <div class="chips">${CP_ADD.map(g=>`<button type="button" class="${CPG===g?'on':''}" onclick="CPG='${g}';render()">${g}</button>`).join('')}</div>
   <div class="lg-sub">${f.length?f.length+' para comprar':L.length?'Tudo comprado':'Lista vazia'}${d.length?' · '+d.length+' comprado'+(d.length>1?'s':''):''}</div>`+
   CP_G.map(g=>{const G=f.filter(x=>x.g===g);return G.length?`<h3>${g} · ${G.length}</h3><div class="lgx-g">${G.map(cpRow).join('')}</div>`:''}).join('')+
   (d.length?`<h3>Comprados</h3><div class="lgx-g">${d.map(cpRow).join('')}</div><button class="btn sec" onclick="cpLimpa()">Tirar os comprados da lista</button>`:'')+`</div>`}
