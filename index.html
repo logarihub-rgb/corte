@@ -479,7 +479,7 @@ function novoPin(){const v=$('#npin').value.trim();if(!v)return;store('cor_pin',
 function voltaPortal(){const h=$('header');if(!h||$('#vpt'))return;const b=document.createElement('button');b.id='vpt';b.className='hb';b.textContent='← Voltar';b.onclick=()=>location.href='./';h.firstElementChild.prepend(b)}
 
 /* ---------- ATUALIZAÇÃO DENTRO DO APP ---------- */
-const VER='corte-v116';
+const VER='corte-v117';
 // só pede ao navegador para procurar versão nova; quando ela entra, o app recarrega sozinho (controllerchange)
 async function checaVersao(){try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}const b=$('#upd');b&&b.remove()}
 /* botão do topo: puxa os dados novos e, se tiver versão nova do app, já instala (recarrega sozinho) */
@@ -776,14 +776,15 @@ function htmlEmb(){const c=corteDe(EMB.id),n=EMB.n||0,k=embCalc();
   if(n>5)h+=`<div class="row" style="gap:8px;margin-top:6px"><button class="btn sm sec" style="width:auto" onclick="EMB.n=Math.max(6,EMB.n-1);reopen(htmlEmb())">−</button><button class="btn sm sec" style="width:auto" onclick="EMB.n++;reopen(htmlEmb())">+</button></div>`;
   if(!n)return h+`<div class="hint" style="margin-top:10px">Toque no número e as etiquetas aparecem prontas para imprimir.</div>`;
   if(!k.sacos.length)return h+`<div class="hint" style="margin-top:12px">Para montar as etiquetas falta preencher os encaixes do risco.</div><button class="btn" onclick="fCorte('${EMB.id}')">Preencher o risco</button>`;
-  const S=k.sacos;
+  const S=k.sacos,EL=etqLista(EMB.id,n),EP=EL.filter(x=>x.pg).length;
   /* etiqueta só sai depois da contagem de papagaio: assim nunca vai etiqueta sem folhas e peças para o volume */
   if(!etSt(c,'contagem').ok)return h+`<div class="st" style="margin-top:14px"><span class="k">${n} pack${n>1?'s':''} por volume</span><b>${S.length} volume${S.length>1?'s':''}</b></div>
   <div class="hint" style="margin-top:10px">As etiquetas só saem depois da contagem de papagaio, já com folhas e peças.</div>
   <button class="btn" style="margin-top:10px" onclick="embGrava();close_();setTimeout(()=>fFolhas('${EMB.id}',1),60)">Contar papagaios agora</button>
   <button class="btn sec" onclick="embGrava();close_()">Guardar e contar depois</button>`;
-  h+=`<div class="st" style="margin-top:14px"><span class="k">${n} pack${n>1?'s':''} por volume</span><b>${S.length} volume${S.length>1?'s':''} · ${S.length} etiqueta${S.length>1?'s':''}</b></div>
-  <button class="btn" style="margin-top:10px" onclick="embImprime()">🖨 Imprimir ${S.length} etiqueta${S.length>1?'s':''} (10x15)</button>
+  h+=`<div class="st" style="margin-top:14px"><span class="k">${n} pack${n>1?'s':''} por volume</span><b>${S.length} volume${S.length>1?'s':''} · ${EL.length} etiquetas</b></div>
+  <button class="btn" style="margin-top:10px" onclick="embImprime()">🖨 Imprimir ${EL.length} etiquetas (10x15)</button>
+  <div class="hint" style="margin-top:8px">Do papagaio saem ${EP}: ${EP>2?'metade interna, metade do cliente':'uma interna e uma do cliente'}.</div>
   ${k.folhas?'':'<div class="hint" style="margin-top:8px">As folhas e as peças saem em branco na etiqueta. Para sair tudo preenchido, conte os papagaios antes de embalar.</div>'}<table style="margin-top:8px"><tr><th>Volume</th><th>Tam.</th><th>Packs</th><th>Peças</th></tr>${S.map(s=>`<tr><td>${s.n}</td><td>${esc(s.tam)}${s.ret?' <span class="pill">retalho</span>':''}</td><td>${s.packs}</td><td>${s.folhas?n0(s.pecas):'—'}</td></tr>`).join('')}</table>
   <button class="btn sec" onclick="salvaEmb()">Finalizar embalagem</button>`;
   return h}
@@ -1145,7 +1146,8 @@ function etqLista(id,n){const c0=corteDe(id);if(!c0)return[];const L=[c0,...(c0.
   L.forEach(x=>{if(!etSt(x,'contagem').ok)return;const c=n&&x.id===id?Object.assign({},x,{packs:{n,vol:0}}):x,k=calc(c),cl=cliDe(c.cli),N=k.sacos.length,rt=c.pai?'Retalho · ':'';
     k.sacos.forEach(s=>out.push({c,t:`${rt}Saco ${s.n} de ${N} · ${s.tam} · ${s.packs} pack${s.packs>1?'s':''}`,d:doc=>desenhaSaco(doc,c,k,cl,s,N)}));
     if(!k.retT&&!c.pai)out.push({c,t:'Etiqueta das pontas (guardar para o retalho)',d:doc=>desenhaRetalho(doc,c,k,cl)});
-    out.push({c,t:rt+'Papagaio',d:doc=>desenhaPapagaio(doc,c,k,cl)})});return out}
+    /* 30/12/2026 (Manuel): papagaio sai em duas vias, uma interna e uma do cliente */
+    out.push({c,pg:1,t:rt+'Papagaio · interna',d:doc=>desenhaPapagaio(doc,c,k,cl)},{c,pg:1,t:rt+'Papagaio · cliente',d:doc=>desenhaPapagaio(doc,c,k,cl,true)})});return out}
 async function pdfEtq(L,nome){if(!L.length)return toast('Nenhuma etiqueta marcada');loading(true,'Gerando etiquetas…');try{const J=await libPDF(),doc=new J({unit:'mm',format:[100,150],orientation:'portrait'});
   L.forEach((x,i)=>{if(i)doc.addPage([100,150],'portrait');x.d(doc)});const blob=doc.output('blob');loading(false);entregaPDF(new File([blob],nome,{type:'application/pdf'}),'Etiquetas prontas')}catch(e){loading(false);toast(e.message)}}
 /* tudo junto: o corte principal e os retalhos dele saem no mesmo PDF */
@@ -1180,12 +1182,12 @@ function desenhaSaco(doc,c,k,cl,s,N){const W=100,m=6;doc.setTextColor(0);doc.set
     if(s.ret){doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('RETALHO',W-m,128,{align:'right'})}
     doc.setFillColor(0);doc.rect(m,132,W-2*m,13,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(18);doc.text((c.pai?'RETALHO · ':'')+'SACO '+s.n+' DE '+N,W/2,141,{align:'center'})}
 
-/* etiqueta de papagaio: a última de todas, para grudar no papagaio com tudo do corte */
-function desenhaPapagaio(doc,c,k,cl){const W=100,m=6,L=W-2*m;doc.setTextColor(0);doc.setDrawColor(0);doc.setLineWidth(.5);
+/* etiqueta de papagaio: as últimas de todas, com tudo do corte. Via do cliente (vc) sai sem os horários, que são só internos */
+function desenhaPapagaio(doc,c,k,cl,vc){const W=100,m=6,L=W-2*m;doc.setTextColor(0);doc.setDrawColor(0);doc.setLineWidth(.5);
   const T=tamsDe(c),enc=c.enc||{},ret=c.ret||{},sC=etSt(c,'corte'),sE=etSt(c,'infesto');
   const dh=x=>x?dbr(x.em.slice(0,10)===hoje()?hoje():dstr(new Date(x.em)))+' '+hm(x.em):'—';
-  doc.setFillColor(0);doc.rect(0,0,W,12,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text(c.pai?'PAPAGAIO · RETALHO':'PAPAGAIO',m,8.5);doc.setFontSize(10);doc.text('SANDEL',W-m,8.5,{align:'right'});doc.setTextColor(0);
-  doc.setFontSize(26);doc.text(c.cod||'—',m,24);doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text(dbrY(c.data),W-m,24,{align:'right'});
+  doc.setFillColor(0);doc.rect(0,0,W,12,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(15);doc.text(c.pai?'PAPAGAIO · RETALHO':'PAPAGAIO',m,8.5);doc.text(vc?'CLIENTE':'INTERNA',W-m,8.5,{align:'right'});doc.setTextColor(0);
+  doc.setFontSize(10);doc.text('SANDEL',W-m,18,{align:'right'});doc.setFontSize(26);doc.text(c.cod||'—',m,24);doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text(dbrY(c.data),W-m,24,{align:'right'});
   doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text(doc.splitTextToSize(cl.nome||'—',L).slice(0,1),m,31);
   doc.setFont('helvetica','normal');doc.setFontSize(11);doc.text(doc.splitTextToSize((c.modelo||'—')+(c.ref?' · Ref. '+c.ref:''),L).slice(0,1),m,37);
   doc.line(m,40,W-m,40);
@@ -1203,7 +1205,7 @@ function desenhaPapagaio(doc,c,k,cl){const W=100,m=6,L=W-2*m;doc.setTextColor(0)
   doc.text(doc.splitTextToSize(T.filter(t=>k.porT[t]).map(t=>t+' '+n0(k.porT[t])).join('   ')||'—',L).slice(0,2),m,y);y+=(T.length>5?10:6);
   doc.setFontSize(13);doc.text('TOTAL '+n0(k.total)+' PEÇAS',m,y);y+=3;doc.line(m,y,W-m,y);y+=5;
   doc.setFont('helvetica','normal');doc.setFontSize(9.5);
-  doc.text('Enfesto: '+(sE.i?hm(sE.i.em):'—')+' a '+(sE.f?hm(sE.f.em):'—'),m,y);doc.text('Corte: '+(sC.i?hm(sC.i.em):'—')+' a '+(sC.f?hm(sC.f.em):'—'),W-m,y,{align:'right'});y+=5;
+  if(!vc){doc.text('Enfesto: '+(sE.i?hm(sE.i.em):'—')+' a '+(sE.f?hm(sE.f.em):'—'),m,y);doc.text('Corte: '+(sC.i?hm(sC.i.em):'—')+' a '+(sC.f?hm(sC.f.em):'—'),W-m,y,{align:'right'});y+=5}
   doc.text('Cortado em '+(sC.f?dbrY(dstr(new Date(sC.f.em))):sC.i?dbrY(dstr(new Date(sC.i.em))):dbrY(c.data)),m,y);
   if(k.sacos.length){doc.text(k.sacos.length+' volume'+(k.sacos.length>1?'s':''),W-m,y,{align:'right'})}}
 function desenhaRetalho(doc,c,k,cl){const W=100,m=6,L=W-2*m;doc.setTextColor(0);doc.setDrawColor(0);doc.setLineWidth(.6);
