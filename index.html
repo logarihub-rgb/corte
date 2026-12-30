@@ -354,6 +354,7 @@ function opera(db,a,p){
   else if(a==='rm')R[p.campo]=(R[p.campo]||[]).filter(x=>x.id!==p.iid);
   else throw new Error('Ação desconhecida')}
 function pode(u,a,p){if(u.papel==='admin')return;
+  /* lista de compras: a equipe também vê, marca e inclui (30/12/2026) */if(a==='cfg'&&/^cmp_[a-z0-9]+$/.test(String(p.k||'')))return;
   if(p.tab==='cortes'){if(a==='put'&&p.rec&&p.rec.id)return;if(a==='push'&&(p.campo==='log'||p.campo==='ocorr'))return;if(a==='upd'&&p.campo==='ocorr')return;
     if(a==='set'&&['cores','packs','fila','retirado'].includes(p.campo))return}
   throw new Error('Sem permissão')}
@@ -478,7 +479,7 @@ function novoPin(){const v=$('#npin').value.trim();if(!v)return;store('cor_pin',
 function voltaPortal(){const h=$('header');if(!h||$('#vpt'))return;const b=document.createElement('button');b.id='vpt';b.className='hb';b.textContent='← Voltar';b.onclick=()=>location.href='./';h.firstElementChild.prepend(b)}
 
 /* ---------- ATUALIZAÇÃO DENTRO DO APP ---------- */
-const VER='corte-v114';
+const VER='corte-v115';
 // só pede ao navegador para procurar versão nova; quando ela entra, o app recarrega sozinho (controllerchange)
 async function checaVersao(){try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}const b=$('#upd');b&&b.remove()}
 /* botão do topo: puxa os dados novos e, se tiver versão nova do app, já instala (recarrega sozinho) */
@@ -535,15 +536,15 @@ window.addEventListener('message',e=>{if(e.origin===location.origin&&TH_FR&&e.so
 function vFila(){if(!FILA.length)return'';return`<div class="fila"><span>${FILA.length} lançamento${FILA.length>1?'s':''} ${navigator.onLine?'sendo enviado…':'aguardando sinal (já está salvo no celular)'}</span>${navigator.onLine?`<button onclick="processaFila()">Enviar</button>`:''}</div>`}
 
 /* ============ NAVEGAÇÃO ============ */
-const IC={financeiro:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',fila:'<svg viewBox="0 0 24 24"><path d="M4 6h12M4 12h16M4 18h9"/><circle cx="20" cy="6" r="1.5"/><circle cx="17" cy="18" r="1.5"/></svg>',hoje:'<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',mais:'<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
+const IC={compras:'<svg viewBox="0 0 24 24"><path d="M3 4h2.5l2.2 11h10l2-8H6.4"/><circle cx="9" cy="19.5" r="1.6"/><circle cx="16.5" cy="19.5" r="1.6"/></svg>',financeiro:'<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',fila:'<svg viewBox="0 0 24 24"><path d="M4 6h12M4 12h16M4 18h9"/><circle cx="20" cy="6" r="1.5"/><circle cx="17" cy="18" r="1.5"/></svg>',hoje:'<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>',mais:'<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
  cortes:'<svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M8.1 15.9 20 4"/></svg>',
  clientes:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c2 .7 3.2 2.5 3.6 5.2"/></svg>',
  links:'<svg viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1"/></svg>',caixa:'<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 14.5h2"/></svg>'};
 function ir(t,v){if(!v&&t!==TAB)DE[t]=TAB;TAB=t;history.pushState({t},'');render();scrollTo(0,0)}
 window.addEventListener('popstate',e=>{/* a janela do PDF fica por cima: o voltar do celular fecha ela primeiro */const pf=$('#pdfSheet');if(pf){pf.remove();history.pushState({t:TAB},'');return}if($('.sheet')){close_(true);history.pushState({t:TAB},'');return}TAB=(e.state&&e.state.t)||'hoje';render()});
 function render(){if(!D)return;const cpF=document.activeElement&&document.activeElement.id==='cpin';
-  const tabs=[['hoje','Início'],ADM()&&['fila','Fila'],['cortes','Cortes'],ADM()&&['clientes','Clientes'],ADM()&&['financeiro','Financeiro'],['mais','Mais']].filter(Boolean);
-  const aba=ABAS.includes(TAB)?TAB:ABAS.includes(DE[TAB])?DE[TAB]:(LGNAV[TAB]||TAB);$('#nav').innerHTML=tabs.map(([k,n])=>`<button class="${aba===k?'on':''}" onclick="${k==='cortes'?"FC.f='todos';":''}ir('${k}')">${IC[k]}${n}</button>`).join('');
+  const tabs=[['hoje','Início'],ADM()&&['fila','Fila'],['cortes','Cortes'],ADM()&&['clientes','Clientes'],ADM()&&['financeiro','Financeiro'],!ADM()&&['compras','Compras'],['mais','Mais']].filter(Boolean);
+  const aba=TAB==='compras'&&!ADM()?'compras':ABAS.includes(TAB)?TAB:ABAS.includes(DE[TAB])?DE[TAB]:(LGNAV[TAB]||TAB);$('#nav').innerHTML=tabs.map(([k,n])=>`<button class="${aba===k?'on':''}" onclick="${k==='cortes'?"FC.f='todos';":''}${k==='compras'?'abreCompras()':`ir('${k}')`}">${IC[k]}${n}</button>`).join('');
   const V={avisos:vAvisos,assist:vAssist,fila:vFilaCorte,hoje:vHoje,cortes:vCortes,clientes:vClientes,caixa:vCaixa,financeiro:vFinanceiro,socios:vFinanceiro,links:vLinks,mais:vMaisC,compras:vCompras,config:vConfigC,registro:vRegistro}[TAB]||vHoje;
   $('#main').innerHTML=(DEMO?'<div class="demo">Modo demonstração — os dados ficam só neste aparelho. PINs: 1234 (Manuel), 5678 (sócio), 1111 (equipe).</div>':'')+(TAB==='compras'&&navigator.onLine?'':vFila())+crumb()+V();
   const fab={fila:['+ Corte','fCorte()'],hoje:['+ Corte','fCorte()'],cortes:['+ Corte','fCorte()'],clientes:['+ Cliente','fCliente()'],caixa:['+ Despesa','fEquipe()']}[TAB];
@@ -1941,7 +1942,7 @@ let DE={},TQ='';
 const semAc=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function irA(t,id){ir(t);setTimeout(()=>{const e=document.getElementById(id);if(e&&e.scrollIntoView)e.scrollIntoView({block:'start'})},40)}
 function volta(){ir(DE[TAB]||'mais',1)}
-function crumb(){if(ABAS.includes(TAB)||!TELA_NOME[TAB])return '';const d=DE[TAB]||'mais';
+function crumb(){if(TAB==='compras'&&!ADM())return '<h2 class="lg-tela" style="margin:4px 0 12px">Lista de compras</h2>';if(ABAS.includes(TAB)||!TELA_NOME[TAB])return '';const d=DE[TAB]||'mais';
   return `<div class="lg-crumb"><button class="lg-volta" onclick="volta()">‹ ${esc(TELA_NOME[d]||'Voltar')}</button><h2 class="lg-tela">${esc(TELA_NOME[TAB])}</h2></div>`}
 function TELAS(){const a=ADM(),at=D.cortes.filter(c=>!c.retirado);let pt=0;try{pt=a?pedidosTec().length:0}catch(e){}
   return [
@@ -1962,7 +1963,7 @@ function TELAS(){const a=ADM(),at=D.cortes.filter(c=>!c.retirado);let pt=0;try{p
     ['🤝','Investimentos dos sócios','',"irA('financeiro','cx-inv')",'socios investimento mesa mdf maquina fiacao comprovante equipamento montagem'],
     ['🧮','Despesas','',"irA('caixa','cx-desp')",'despesa gasto diaria material frete'],
     ['🛠','Ajustes do corte','',"irA('caixa','cx-aj')",'ajustes capacidade rolos sabado preco pix diaria socio sair']]],
-  a&&['Compras',[['🛒','Lista de compras','compras','abreCompras()','comprar compra lista mercado material falta to-do',cpFalta()]]],
+  ['Compras',[['🛒','Lista de compras','compras','abreCompras()','comprar compra lista mercado material falta to-do',cpFalta()]]],
   ['App',[['🤖','Vértice','assist',"ir('assist')",'assistente perguntar conversar voz'],
     ['🔔','Avisos','avisos',"ir('avisos')",'notificacao aviso celular horario'],
     a&&['🕘','Registro (quem fez o quê)','registro','lgAbreRegistro()','registro historico quem fez'],
@@ -1983,10 +1984,10 @@ function precisaHTML(ocs,pr){const a=ADM(),L=[];
     if(np)L.push(['#e0b55a',np+' corte'+(np>1?'s':'')+' sem pagamento',livreHoje()?'Corte liberado hoje mesmo sem pagamento':'Não autorizado: só corta depois de pagar',"ir('fila')"])}
   if(pr.length)L.push(['#8fbf7a',pr.length+' pronto'+(pr.length>1?'s':'')+' para retirar','Esperando o cliente buscar',"irA('hoje','hj-pr')"]);
   if(a){const ar=D.cortes.map(c=>calc(c)).filter(k=>k.saldo>0.01&&k.valor>0).reduce((s,k)=>s+k.saldo,0);if(ar>0)L.push(['#c9a24d','A receber '+brl(ar),'Quem deve dos cortes',"irA('caixa','cx-rec')"])}
-  if(a&&cpFalta())L.push(['#c9a24d',cpFalta()+' para comprar','Lista de compras de todos os sócios','abreCompras()']);
+  if(a&&cpFalta())L.push(['#c9a24d',cpFalta()+' para comprar','Lista de compras','abreCompras()']);
   if(!L.length)return '';
   return `<div class="lg-prec"><b>Precisa de você</b>`+L.map(([c,t,d,on])=>`<button class="lg-prec-i" style="--c:${c}" onclick="${on}"><b>${esc(t)}</b><small>${esc(d)}</small></button>`).join('')+`</div>`}
-/* ===== Lista de compras dos sócios: cada item é uma linha própria na CONFIG (cmp_<id>), para duas pessoas mexerem ao mesmo tempo sem uma apagar a outra ===== */
+/* ===== Lista de compras (sócios e equipe): cada item é uma linha própria na CONFIG (cmp_<id>), para duas pessoas mexerem ao mesmo tempo sem uma apagar a outra ===== */
 const CP_G=['Corte','Galpão','Outros'];let CPT='',CPG='Corte';
 function cpLista(){const L=[];Object.entries((D&&D.config)||{}).forEach(([k,v])=>{if(k.indexOf('cmp_')!==0||!v)return;try{const x=typeof v==='string'?JSON.parse(v):v;if(x&&x.t)L.push(Object.assign({k,g:'Outros'},x,{g:CP_G.includes(x.g)?x.g:'Outros'}))}catch(e){}});return L.sort((a,b)=>(a.o||0)-(b.o||0))}
 function cpFalta(){return cpLista().filter(x=>!x.d).length}
@@ -1999,7 +2000,7 @@ function cpTic(k){const x=cpLista().find(y=>y.k===k);if(!x)return;if(x.d){delete
 function cpEdita(k){const x=cpLista().find(y=>y.k===k);if(!x)return;pedeValor('Item da lista (apague o texto para tirar da lista)',x.t).then(v=>{if(v===null)return;v=v.trim().slice(0,120);const a=cpLista().find(y=>y.k===k)||x;if(!v)acao('cfg',{k,v:''},false);else if(v!==a.t){a.t=v;cpGrava(a)}})}
 async function cpLimpa(){const L=cpLista().filter(x=>x.d);if(!L.length||!await pergunta('Tirar da lista '+(L.length>1?'os '+L.length+' itens já comprados':'o item já comprado')+'?','Tirar'))return;L.forEach(x=>acao('cfg',{k:x.k,v:''},false))}
 function cpRow(x){return `<div class="cp-i${x.d?' ok':''}"><button type="button" class="cp-t" role="checkbox" aria-checked="${!!x.d}" onclick="cpTic('${esc(x.k)}')"><i></i><span>${esc(x.t)}${x.d&&x.dp?`<small>${esc(x.dp)} · ${dbr(x.d)}</small>`:''}</span></button><button type="button" class="cp-e" aria-label="Editar ${esc(x.t)}" onclick="cpEdita('${esc(x.k)}')">✎</button></div>`}
-function vCompras(){if(!ADM())return '<div class="empty">Só os sócios veem a lista de compras</div>';const L=cpLista(),f=L.filter(x=>!x.d),d=L.filter(x=>x.d).sort((a,b)=>String(b.d).localeCompare(String(a.d)));
+function vCompras(){const L=cpLista(),f=L.filter(x=>!x.d),d=L.filter(x=>x.d).sort((a,b)=>String(b.d).localeCompare(String(a.d)));
   return `<div class="lgx-c"><form class="cp-n" onsubmit="event.preventDefault();cpMais()"><input id="cpin" placeholder="O que precisa comprar?" value="${esc(CPT)}" oninput="CPT=this.value" autocomplete="off" enterkeyhint="done" maxlength="120"><button class="btn sm" type="submit" aria-label="Adicionar">+</button></form>
   <div class="chips">${CP_G.map(g=>`<button type="button" class="${CPG===g?'on':''}" onclick="CPG='${g}';render()">${g}</button>`).join('')}</div>
   <div class="lg-sub">${f.length?f.length+' para comprar':L.length?'Tudo comprado':'Lista vazia'}${d.length?' · '+d.length+' comprado'+(d.length>1?'s':''):''}</div>`+
