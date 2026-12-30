@@ -487,7 +487,7 @@ function novoPin(){const v=$('#npin').value.trim();if(!v)return;store('cor_pin',
 function voltaPortal(){const h=$('header');if(!h||$('#vpt'))return;const b=document.createElement('button');b.id='vpt';b.className='hb';b.textContent='← Voltar';b.onclick=()=>location.href='./';h.firstElementChild.prepend(b)}
 
 /* ---------- ATUALIZAÇÃO DENTRO DO APP ---------- */
-const VER='corte-v118';
+const VER='corte-v119';
 // só pede ao navegador para procurar versão nova; quando ela entra, o app recarrega sozinho (controllerchange)
 async function checaVersao(){try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}const b=$('#upd');b&&b.remove()}
 /* botão do topo: puxa os dados novos e, se tiver versão nova do app, já instala (recarrega sozinho) */
@@ -684,7 +684,7 @@ function htmlPasso(id){const c=corteDe(id);if(!c)return'';if(c.retirado)return h
   else if(!p){const rt=c.pai?null:filhos(id).find(x=>proxima(x)),vol=grupo(c).reduce((s,x)=>s+(pk(x).vol||calc(x).sacos.length),0);
     if(rt)h+=cab('Falta terminar o retalho')+`<button class="btn pg" data-sem-ok onclick="detCorte('${rt.id}')">Abrir o retalho</button>`;
     else h+=cab('Mande o resumo para '+nm)+lista(['Toque no botão dourado e escolha a conversa do cliente no WhatsApp.','Quando vierem buscar, conte os volumes junto: <b>'+n0(vol)+' volume'+(vol===1?'':'s')+'</b>.','Só depois que levarem tudo, marque como retirado.'])
-      +`<button class="btn pg" data-sem-ok onclick="enviaPDF('${id}',${ADM()&&!k.interno&&k.saldo>0.01?1:0})">📄 Enviar PDF para ${nm}</button><div class="duo"><button class="btn sec" onclick="enviaPDF('${id}',${ADM()&&!k.interno&&k.saldo>0.01?1:0},1)">🖼 Foto do PDF</button><button class="btn sec" onclick="enviaMsg('${id}')">💬 Mensagem</button></div><button class="btn sec" style="margin-top:20px" onclick="retirar('${id}')">📦 Marcar como retirado</button>`}
+      +`<button class="btn pg" data-sem-ok onclick="enviaPDF('${id}',${ADM()&&!k.interno&&k.saldo>0.01?1:0})">🖼 Enviar foto para ${nm}</button><button class="btn sec" style="margin-top:20px" onclick="retirar('${id}')">📦 Marcar como retirado</button>`}
   else if(p.e==='descanso')h+=p.t==='i'?cab('Solte o tecido para descansar')+lista(['Confira os rolos: <b>'+(c.cores||[]).map(x=>`${x.rolos} ${esc(x.cor)}`).join(', ')+'</b>.','Solte um rolo de cada vez. Nunca junte duas cores.','Olhe se tem mancha, sujeira ou estria.'])+G('descanso','i','Iniciar descanso')+imp+def
       :cab('Tecido descansando')+correndo(st)+lista(['Não mexa no tecido enquanto descansa.','Quando terminar o descanso, toque no botão dourado.'])+G('descanso','f','Finalizar descanso')+imp+(ehSocio(c)?'':`<button class="btn sec" onclick="avisaCli('${id}','descanso')">💬 Avisar o cliente que começou</button>`)+def;
   else if(p.e==='infesto')h+=p.t==='i'?cab('Pronto para o enfesto')+lista(['Deixe a mesa livre e os rolos por perto.',rot?`Toque no botão dourado. Na hora abre para imprimir: <b>${rot}</b>.`:'Vai começar a estender? Toque no botão dourado.',temLinkCli(c)?`Na mesma janela, mande o link para ${nm} acompanhar.`:''])+G('infesto','i','Iniciar enfesto')+def
@@ -714,8 +714,8 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
     else if(p){if(p.e==='corte'&&p.t==='f'&&!etSt(c,'contagem').ok)h+=`<button class="btn" style="margin-top:12px" onclick="marca('${id}','contagem','i')">Contar papagaios</button><button class="btn sec" onclick="marca('${id}','corte','f')">Finalizar corte</button>`;
       else h+=`<button class="btn" style="margin-top:12px" onclick="marca('${id}','${p.e}','${p.t}')">${esc(rotEt(p.e,p.t))}</button>`;
       if((p.e==='descanso'||p.e==='infesto')&&rotIniEnf(c,p.e))h+=impEnf(c)}
-    /* corte pronto: mandar o PDF ou a mensagem com o resumo e a foto do risco (o cliente paga depois de receber; se falta pagar, a mensagem já leva o valor) */
-    else h+=`<button class="btn" style="margin-top:12px" onclick="enviaPDF('${id}',${adm&&!k.interno&&k.saldo>0.01?1:0})">📄 Enviar PDF para ${pn1}</button><button class="btn sec" onclick="enviaPDF('${id}',${adm&&!k.interno&&k.saldo>0.01?1:0},1)">🖼 Enviar foto do PDF</button><button class="btn sec" onclick="enviaMsg('${id}')">💬 Mensagem no WhatsApp</button>`}
+    /* corte pronto: vai a foto do PDF no WhatsApp, com valor e PIX na mensagem se falta pagar (Manuel, 30/12/2026: só foto, sem PDF e sem mensagem avulsa) */
+    else h+=`<button class="btn" style="margin-top:12px" onclick="enviaPDF('${id}',${adm&&!k.interno&&k.saldo>0.01?1:0})">🖼 Enviar foto para ${pn1}</button>`}
   // tecido e peças
   let tp='';
   if(k.cores.length)tp+=`<table><tr><th>Cor</th><th>Rolos</th><th>Folhas</th>${k.retT?'<th>Ret.</th>':''}${k.T.map(t=>`<th>${esc(t)}</th>`).join('')}<th>Total</th></tr>
@@ -763,11 +763,11 @@ function htmlCorte(id){const c=corteDe(id);if(!c)return'';const k=calc(c),cl=cli
     else{d=`<div class="grid3"><div class="st"><span class="k">Valor</span><b style="font-size:17px">${brl(k.valor)}</b></div><div class="st"><span class="k">Pago</span><b style="font-size:17px">${brl(k.pago)}</b></div><div class="st"><span class="k">Saldo</span><b style="font-size:17px;color:${k.saldo>0.01?'var(--warn)':'var(--ok)'}">${brl(k.saldo)}</b></div></div>
       <div class="mut" style="font-size:13px;margin-top:8px">${n0(k.total)} peças × ${brl(k.preco)} = <b class="acc">${brl(k.valor)}</b></div>`
       +((c.pags||[]).length?`<table style="margin-top:6px">${c.pags.map(p=>`<tr><td onclick="fPag('${id}','${p.id}')">${dbr(p.data)} · ${esc(p.forma||'')} ${pilConta(p)}</td><td>${brl(p.valor)} <button class="x" onclick="rmPag('${id}','${p.id}')">×</button></td></tr>`).join('')}</table>`:'')
-      +(k.saldo>0.01?`<button class="btn sec" onclick="fPag('${id}')">Registrar pagamento</button><button class="btn sec" onclick="cobrar('${id}')">📲 Cobrar no WhatsApp com o PDF</button>`:'')}
+      +(k.saldo>0.01?`<button class="btn sec" onclick="fPag('${id}')">Registrar pagamento</button><button class="btn sec" onclick="cobrar('${id}')">📲 Cobrar no WhatsApp</button>`:'')}
     pgH=sec('pg','Pagamento',k.interno?'sócio':!k.total?'sai depois da contagem':k.saldo>0.01?'falta '+brl(k.saldo):'pago',d)}
   // cliente e mais
-  // corte pronto: os 3 envios já estão no topo, não repete aqui
-  let m=(c.retirado||p)&&k.total?`<button class="btn sec" onclick="enviaPDF('${id}')">📄 Enviar PDF para ${pn1}</button><button class="btn sec" onclick="enviaPDF('${id}',0,1)">🖼 Enviar foto do PDF</button>${k.total?`<button class="btn sec" onclick="enviaMsg('${id}')">💬 Mensagem no WhatsApp</button>`:''}`:'';
+  // corte pronto: o envio já está no topo, não repete aqui
+  let m=(c.retirado||p)&&k.total?`<button class="btn sec" onclick="enviaPDF('${id}')">🖼 Enviar foto para ${pn1}</button>`:'';
   if(!c.retirado&&!ehSocio(c))m+=`<button class="btn sec" onclick="avisaCli('${id}')">📲 Mandar link de acompanhamento</button>`;
   m+=`<button class="btn sec" onclick="retirar('${id}')">${gRet(c)?'Desfazer retirada':'Marcar como retirado'}</button>`;
   h+=sec('cl','Entrega ao cliente','',m)+pgH+rsH+oiH+mcH+tpH+ocH+(adm?`<button class="btn bad" style="margin-top:24px" onclick="excluiCorte('${id}')">Excluir corte</button>`:'');
@@ -1004,55 +1004,25 @@ function salvaPag(){const v=num($('#pv').value),conta=pagLe('pct');if(!(v>0))ret
   if(PG.pid)acao('upd',Object.assign(B,{iid:PG.pid,patch:d}),false);else acao('push',Object.assign(B,{item:Object.assign({id:uid()},d)}),false);const din=TAB==='financeiro';close_();if(!din)detCorte(PG.id)}
 async function rmPag(id,pid){if(await pergunta('Apagar este pagamento?'))acao('rm',{tab:'cortes',id,campo:'pags',iid:pid},false)}
 function cobrar(id){enviaPDF(id,1)}
-/* PDF do corte vai PARA O CLIENTE: o celular compartilha o arquivo com o texto (escolhe WhatsApp e o contato).
+/* o corte vai PARA O CLIENTE em foto (se a foto falhar, em PDF): o celular compartilha com o texto (escolhe WhatsApp e o contato).
    Se o celular não deixar mandar arquivo, abre o WhatsApp do cliente com a mensagem e o link, onde ele baixa o PDF.
    O corte leva junto os PDFs dos mini cortes dele. */
 const filhos=id=>(D.cortes||[]).filter(x=>x.pai===id).sort((a,b)=>(a.cod||'').localeCompare(b.cod||''));
 function cliLink(cl){if(!cl.chave&&ADM()){const rec=Object.assign({},cl,{chave:chave()});acao('put',{tab:'clientes',rec},false);return rec}return cl}
-async function enviaPDF(id,cobra,img){const c=corteDe(id);if(!c)return;const cl=cliLink(cliDe(c.cli)),L=[c,...filhos(id)];let fs=[];
+async function enviaPDF(id,cobra){const c=corteDe(id);if(!c)return;const cl=cliLink(cliDe(c.cli)),L=[c,...filhos(id)],K=L.map(calc),cfg=D.config||{};let fs=[];
   for(const x of L){const f=await pdfCliente(x.id,x,1);if(!f)return;fs.push(f)}
   const nm=cl.nome&&cl.nome!=='?'?' '+cl.nome.split(' ')[0]:'',mod=c.modelo?' ('+c.modelo+')':'',mini=L.length>1?' e '+(L.length>2?'os '+(L.length-1)+' retalhos':'o retalho'):'';
-  let t;if(cobra){const K=L.map(calc),sal=K.reduce((s,k)=>s+k.saldo,0),pc=K.reduce((s,k)=>s+k.total,0),pg=K.some(k=>+k.pago>0);
-    t=`Olá${nm}! Segue o PDF do corte ${c.cod}${mod}${mini}, ${n0(pc)} peças. Valor: ${brl(sal)}${pg?' (já descontado o que foi pago)':''}. Qualquer dúvida estou à disposição!`}
-  else t=`Olá${nm}! Segue o PDF do seu corte ${c.cod}${mod}${mini} na Sandel.`;
-  const tl=cl.chave?`\nSe o arquivo não abrir, baixe por aqui: ${linkPortal(cl)}`:'';
-  if(img){try{loading(true,'Gerando a foto…');const F=[];for(const f of fs)F.push(...await pdfFotos(f));fs=F}catch(e){return toast('Não gerou a foto. Confira a internet ou mande o PDF.')}finally{loading(false)}
-    t=t.replace('Segue o PDF do','Segue o');return entregaPDF(fs,'Foto do PDF pronta',{t,tl:t+tl,tel:cl.tel,nome:cl.nome,img:1})}
-  t+=tl;
-  entregaPDF(fs,cobra?'Cobrança pronta':'PDF pronto',{t,tel:cl.tel,nome:cl.nome})}
-/* mensagem do corte para o cliente (alternativa ao PDF): código, peças por tamanho e cor, volumes, valor e PIX, com a foto do risco anexada.
-   Aproveitamento fica só no PDF. Valor e PIX: só sócio vê, e nunca nos cortes da LOGARI e da Sandy. */
-function msgCorte(id){const c=corteDe(id),L=[c,...filhos(id)],K=L.map(calc),cl=cliDe(c.cli),cfg=D.config||{},pc=v=>n0(v)+(v===1?' peça':' peças');
-  const nm=cl.nome&&cl.nome!=='?'?', '+cl.nome.split(' ')[0]:'',mod=c.modelo?` (${c.modelo})`:'',pronto=L.every(x=>x.retirado||!proxima(x));
-  let t=pronto?`Olá${nm}! Seu corte *${c.cod}*${mod} está pronto.`:`Olá${nm}! Segue o resumo do seu corte *${c.cod}*${mod}.`;
-  /* rolos só do corte principal: o retalho sai da sobra dos mesmos rolos */
-  const rl=v=>n0(v)+(v===1?' rolo':' rolos'),fl=v=>n0(v)+(v===1?' folha':' folhas'),en=v=>n0(v)+(v===1?' encaixe':' encaixes'),rf=o=>[o.rolos&&rl(o.rolos),o.folhas&&fl(o.folhas)].filter(Boolean).join(' · ');
-  if(rf(K[0]))t+=`\n\n*Tecido: ${rf(K[0])}*`+K[0].cores.filter(rf).map(q=>`\n• ${q.cor}: ${rf(q)}`).join('')+(K[0].retT&&K[0].fret?`\nRetalho: ${fl(K[0].fret)}`:'')+(K[0].encT?`\n\nRisco: ${en(K[0].encT)}`:'');
-  L.forEach((x,i)=>{const k=K[i];if(!k.total)return;if(i)t+=`\n\n*RETALHO${x.modelo?' · '+x.modelo:''}${k.folhas?' · '+fl(k.folhas):''}*`;
-    k.T.filter(z=>k.porT[z]).forEach(z=>{const e=+(x.enc||{})[z]||0,er=k.fret?+(x.ret||{})[z]||0:0;t+=`\n\n*${z}: ${e?en(e)+(er?` + ${er} no retalho`:''):en(er)+' no retalho'} · ${pc(k.porT[z])}*`+k.cores.filter(q=>q.p[z]).map(q=>`\n• ${q.cor}: ${n0(q.p[z])}`).join('')})});
-  const tot=K.reduce((s,k)=>s+k.total,0),vol=L.reduce((s,x,i)=>s+(pk(x).vol||K[i].sacos.length),0);
-  t+=`\n\n*Total: ${pc(tot)}*`;if(vol)t+=`\nEmbalagem: ${vol} volume${vol>1?'s':''}`;
-  const val=K.reduce((s,k)=>s+k.valor,0),pg=K.reduce((s,k)=>s+k.pago,0),sal=Math.round((val-pg)*100)/100;
-  if(ADM()&&!K[0].interno&&val>0){const pr=[...new Set(K.filter(k=>k.total).map(k=>k.preco))];
-    t+=`\n\nValor do corte: ${brl(val)}${pr.length===1?` (${brl(pr[0])} por peça)`:''}`;
-    if(pg>0)t+=sal>0.01?`\nJá pago: ${brl(pg)}\n*Falta pagar: ${brl(sal)}*`:'\nTudo pago, obrigado!';
-    if(sal>0.01&&cfg.pix)t+=`\n\n*PIX para pagamento*\nChave: ${cfg.pix}${cfg.pixnome?'\n'+cfg.pixnome:''}`}
-  return t}
-async function enviaMsg(id){const c=corteDe(id);if(!c)return;const L=[c,...filhos(id)];
-  if(!L.some(x=>calc(x).total))return toast('Lance as folhas do corte antes de mandar a mensagem');
-  const cl=cliDe(c.cli),t=msgCorte(id),ids=L.map(x=>x.foto).filter(Boolean),bs=[];
-  if(ids.length){loading(true,'Abrindo a foto do risco…');try{for(const f of ids){const b=await getFoto(f);if(b)bs.push(b)}}finally{loading(false)}}
-  const fs=bs.map((b,i)=>b64File(b,`risco-${c.cod}${i?'-'+(i+1):''}.jpg`)),vai=fs.length&&!!(navigator.canShare&&navigator.canShare({files:fs}));
-  const aviso=!ids.length?'Este corte não tem foto do risco: vai só o texto.':bs.length<ids.length?'Não consegui abrir a foto do risco. Confira a internet ou mande só o texto.':!vai?'Este aparelho não anexa a foto: vai só o texto.':'A foto do risco vai junto com a mensagem.';
-  const old=$('#pdfSheet');if(old)old.remove();const ov=document.createElement('div');ov.className='sheet';ov.id='pdfSheet';ov.style.zIndex=48;
-  ov.innerHTML=`<div><h2>Mensagem para ${esc((cl.nome||'o cliente').split(' ')[0])}</h2>${bs.map(b=>`<img src="${b}" alt="Foto do risco" style="display:block;max-width:100%;max-height:150px;border-radius:10px;margin:8px 0">`).join('')}
-   <div style="white-space:pre-wrap;font-size:14px;line-height:1.45;border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0">${esc(t).replace(/\*([^*\n]+)\*/g,'<b>$1</b>')}</div>
-   <div class="hint" style="margin-bottom:8px">${aviso}</div><button class="btn" id="msgS">Enviar no WhatsApp</button><button class="btn sec" id="msgX">Fechar</button></div>`;
-  document.body.appendChild(ov);const fecha=()=>ov.remove();ov.onclick=e=>{if(e.target===ov)fecha()};$('#msgX').onclick=fecha;
-  // copia o texto antes: se o WhatsApp abrir só com a foto, é só colar
-  $('#msgS').onclick=async()=>{try{navigator.clipboard&&navigator.clipboard.writeText(t).catch(()=>{})}catch(e){}
-    if(!vai)return waCli({t,tel:cl.tel});if(SHARE_ON)return;SHARE_ON=true;const tm=setTimeout(()=>SHARE_ON=false,4000);
-    try{await navigator.share({files:fs,text:t})}catch(e){if(e.name!=='AbortError'){toast('A foto não foi: abrindo só com o texto');waCli({t,tel:cl.tel})}}finally{clearTimeout(tm);SHARE_ON=false}}}
+  const sal=K.reduce((s,k)=>s+k.saldo,0),pc=K.reduce((s,k)=>s+k.total,0),pg=K.some(k=>+k.pago>0);
+  /* texto pedido pelo Manuel (30/12/2026): Olá, corte finalizado, valor e PIX */
+  const fim=L.every(x=>x.retirado||!proxima(x));
+  let t=`Olá${nm}! ${fim?'*Corte finalizado*':'Segue o seu corte'}: ${c.cod}${mod}${mini}${pc?', '+n0(pc)+(pc===1?' peça':' peças'):''}.`;
+  if(cobra)t+=`\n\n*Valor: ${brl(sal)}*${pg?' (já descontado o que foi pago)':''}`;
+  /* o PIX vai escrito para o cliente copiar (na foto não dá). Pago ou corte de sócio: sem PIX. A equipe não vê pagamento, então manda sempre */
+  if(cfg.pix&&!K[0].interno&&(!ADM()||sal>0.01))t+=`\n\n*PIX para pagamento*\nChave: ${cfg.pix}${cfg.pixnome?'\n'+cfg.pixnome:''}`;
+  const tl=t+(cl.chave?`\n\nSe o arquivo não abrir, baixe por aqui: ${linkPortal(cl)}`:'');let img=1;
+  loading(true,'Gerando a foto…');try{const F=[];for(const f of fs)F.push(...await pdfFotos(f));fs=F}catch(e){img=0;toast('A foto não saiu: vai o PDF no lugar')}finally{loading(false)}
+  entregaPDF(fs,cobra?'Cobrança pronta':img?'Foto pronta':'PDF pronto',{t,tl,tel:cl.tel,nome:cl.nome,img});
+  if(cobra&&!cfg.pix)$('#pdfS').insertAdjacentHTML('beforebegin','<div class="ps-pare" style="margin:12px 0;padding:12px"><b style="font-size:18px;margin:0">Vai sem PIX</b><span>A chave ainda não foi cadastrada. Cadastre em Dinheiro › Ajustes.</span></div>')}
 /* transforma cada página do PDF em foto (JPG), sem o espaço em branco do fim, para o cliente ver direto na conversa */
 async function pdfFotos(file){const B='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/';await loadScript(B+'build/pdf.min.js');const lib=window.pdfjsLib;lib.GlobalWorkerOptions.workerSrc=B+'build/pdf.worker.min.js';
   const d=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer()),standardFontDataUrl:B+'standard_fonts/'}).promise,out=[];
@@ -1118,9 +1088,10 @@ async function pdfCliente(id,c,so){c=c||corteDe(id);loading(true,'Gerando PDF…
   const bx=[];
   if(P.n||etSt(c,'embalagem').ok)bx.push(['Embalagem',String(P.vol||k.sacos.length||'—')+' volumes',(P.n?P.n+' pack'+(P.n>1?'s':'')+' por volume':''),K]);
   bx.push(['Total de peças',n0(k.total),'',K]);
-  if(k.valor>0)bx.push([k.interno?'Valor de referência':'Valor do corte',brl(k.pago?k.saldo:k.valor),k.pago?'saldo · total '+brl(k.valor)+' · pago '+brl(k.pago):n0(k.total)+' × '+brl(k.preco),GD]);
+  /* a equipe não recebe o preço do corte nem os pagamentos: a conta dela sairia errada, então vai sem valor */
+  const vv=k.valor>0&&(PORTAL||ADM());if(vv)bx.push([k.interno?'Valor de referência':'Valor do corte',brl(k.pago?k.saldo:k.valor),k.pago?'saldo · total '+brl(k.valor)+' · pago '+brl(k.pago):n0(k.total)+' × '+brl(k.preco),GD]);
   y+=1;const gw=4,bw=(W-2*M-gw*(bx.length-1))/bx.length;
-  bx.forEach((b,i)=>{const x=M+i*(bw+gw);doc.setFillColor(...OW);doc.rect(x,y,bw,19,'F');doc.setFillColor(...(i===bx.length-1&&k.valor>0?G:K));doc.rect(x,y,bw,.8,'F');lbl(b[0],x+3.5,y+6);doc.setFont('helvetica','bold');doc.setFontSize(bx.length>2?13.5:15);doc.setTextColor(...b[3]);doc.text(b[1],x+3.5,y+12.8);if(b[2]){doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...K2);doc.text(doc.splitTextToSize(b[2],bw-7)[0],x+3.5,y+16.8)}});
+  bx.forEach((b,i)=>{const x=M+i*(bw+gw);doc.setFillColor(...OW);doc.rect(x,y,bw,19,'F');doc.setFillColor(...(i===bx.length-1&&vv?G:K));doc.rect(x,y,bw,.8,'F');lbl(b[0],x+3.5,y+6);doc.setFont('helvetica','bold');doc.setFontSize(bx.length>2?13.5:15);doc.setTextColor(...b[3]);doc.text(b[1],x+3.5,y+12.8);if(b[2]){doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...K2);doc.text(doc.splitTextToSize(b[2],bw-7)[0],x+3.5,y+16.8)}});
   y+=26;
   // ocorrências autorizadas
   const oa=(c.ocorr||[]).filter(o=>o.aut);if(oa.length){secao('Ocorrências autorizadas pelo cliente');doc.autoTable(Object.assign({},BS,{startY:y,body:oa.map(o=>[o.desc||'—',dbrY(o.aut)]),columnStyles:{1:{halign:'right',cellWidth:30}}}));y=doc.lastAutoTable.finalY+7}
@@ -1140,12 +1111,12 @@ function abrePDF(file){const u=URL.createObjectURL(file);const a=document.create
 function entregaPDF(file,titulo,o,fez){const fs=Array.isArray(file)?file:[file];PDFF=fs[0];const old=$('#pdfSheet');if(old)old.remove();const snk=$('#snk');if(snk)snk.remove();/* o aviso Desfazer não pode cobrir o botão do PDF */
   const pode=!!(navigator.canShare&&navigator.canShare({files:fs}));const quem=o?esc((o.nome||'o cliente').split(' ')[0]):'';
   const ov=document.createElement('div');ov.className='sheet';ov.id='pdfSheet';ov.style.zIndex=48;ov.innerHTML=`<div><h2>${esc(titulo||'PDF pronto')}</h2>${o&&o.img?fs.map(f=>`<img src="${URL.createObjectURL(f)}" alt="Foto do PDF" style="display:block;max-width:100%;max-height:46vh;border-radius:10px;margin:8px auto">`).join(''):`<div class="mut">${fs.map(f=>esc(f.name)).join('<br>')}</div>`}
-   ${o?`<button class="btn" id="pdfS">Enviar para ${quem}</button><div class="hint" style="margin:8px 0">${pode?'Escolha o WhatsApp e a conversa de '+quem+'. A mensagem vai junto com '+(o.img?'a foto':'o PDF')+'.':'Abre o WhatsApp de '+quem+' com a mensagem e o link para baixar o PDF.'}</div>`:pode?`<button class="btn" id="pdfS">Imprimir / enviar</button>`:''}<button class="btn ${pode||o?'sec':''}" id="pdfB">${o&&o.img?'Salvar a foto':'Abrir PDF'}</button><button class="btn sec" id="pdfX">Fechar</button></div>`;
+   ${o?`<button class="btn" id="pdfS">Enviar para ${quem}</button><div class="hint" style="margin:8px 0">${pode?'Escolha o WhatsApp e a conversa de '+quem+'. A mensagem vai junto com '+(o.img?'a foto':'o PDF')+'.':'Abre o WhatsApp de '+quem+' com a mensagem e o link para baixar o PDF.'}</div><div style="white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.45;border:1px solid var(--line);border-radius:12px;padding:12px;margin:8px 0">${esc(pode?o.t:o.tl||o.t).replace(/\*([^*\n]+)\*/g,'<b>$1</b>')}</div>${pode?'<div class="hint" style="margin-bottom:8px">Se for só a foto, cole o texto na conversa: ele já fica copiado.</div>':''}`:pode?`<button class="btn" id="pdfS">Imprimir / enviar</button>`:''}<button class="btn ${pode||o?'sec':''}" id="pdfB">${o&&o.img?'Salvar a foto':'Abrir PDF'}</button><button class="btn sec" id="pdfX">Fechar</button></div>`;
   ov.fs=fs;document.body.appendChild(ov);const fecha=()=>ov.remove();ov.onclick=e=>{if(e.target===ov)fecha()};$('#pdfX').onclick=fecha;
   /* para o cliente: se o compartilhar falhar, manda pelo WhatsApp dele com o link (nunca só abre o PDF no seu celular) */
   const falha=()=>{if(o)return waCli(o);abrePDF(PDFF);if(fez)fez()};
   if(o&&!pode)$('#pdfS').onclick=()=>waCli(o);
-  else if(pode)$('#pdfS').onclick=async()=>{if(SHARE_ON){falha();return}SHARE_ON=true;const t=setTimeout(()=>SHARE_ON=false,4000);
+  else if(pode)$('#pdfS').onclick=async()=>{if(o)try{navigator.clipboard&&navigator.clipboard.writeText(o.t).catch(()=>{})}catch(e){}if(SHARE_ON){falha();return}SHARE_ON=true;const t=setTimeout(()=>SHARE_ON=false,4000);
     try{await navigator.share(o?{files:fs,text:o.t}:{files:fs,title:PDFF.name});if(fez)fez()}catch(e){if(e.name==='InvalidStateError'||e.name==='NotAllowedError'||e.name==='TypeError')falha();else if(e.name!=='AbortError')toast('Não deu para compartilhar: '+e.message)}finally{clearTimeout(t);SHARE_ON=false}};
   $('#pdfB').onclick=()=>{fs.forEach((f,i)=>setTimeout(()=>abrePDF(f),i*700));if(fez)fez()}}
 /* caixinha para sair mais uma etiqueta de retalho: refaz o PDF com a janela aberta (mk é síncrono: a biblioteca já carregou) */
@@ -1489,7 +1460,7 @@ function finAjustes(){const cfg=D.config||{},dF=fnDia(),C=(t,h,d)=>`<label>${t}<
   ${C('Preço do corte por peça',`<input inputmode="decimal" value="${m2(cfg.preco??0.4)}" onchange="acao('cfg',{k:'preco',v:num(this.value)},false)">`,'Vale para cliente novo sem preço próprio')}
   ${C('Aluguel por mês',`<input inputmode="decimal" value="${m2(alugMes())}" onchange="acao('cfg',{k:'aluguel',v:num(this.value)},false)">`,'Entra sozinho nas contas, dividido pelos dias úteis')}
   ${C('Dia do fechamento',`<select onchange="acao('cfg',{k:'diaFech',v:+this.value},false)">${[0,...Array.from({length:28},(_,i)=>i+1)].map(n=>`<option value="${n}" ${n===dF?'selected':''}>${n?'Todo dia '+n:'Último dia do mês'}</option>`).join('')}</select>`)}
-  ${C('Chave PIX que vai no PDF',`<input value="${esc(cfg.pix||'')}" onchange="acao('cfg',{k:'pix',v:this.value.trim()},false)">`)}
+  ${C('Chave PIX que vai para o cliente',`<input value="${esc(cfg.pix||'')}" onchange="acao('cfg',{k:'pix',v:this.value.trim()},false)">`)}
   ${C('Nome de quem recebe o PIX',`<input value="${esc(cfg.pixnome||'')}" onchange="acao('cfg',{k:'pixnome',v:this.value.trim()},false)">`)}
   ${C('Rolos que a equipe corta por dia',`<input inputmode="numeric" value="${cfg.caprol||20}" onchange="acao('cfg',{k:'caprol',v:num(this.value)||20},false)">`,'Usado na previsão da fila')}
   ${C('Corta no sábado?',`<select onchange="acao('cfg',{k:'sab',v:this.value},false)"><option value="1" ${cfg.sab!=='0'?'selected':''}>Sim</option><option value="0" ${cfg.sab==='0'?'selected':''}>Não</option></select>`)}
