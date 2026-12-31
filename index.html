@@ -487,7 +487,7 @@ function novoPin(){const v=$('#npin').value.trim();if(!v)return;store('cor_pin',
 function voltaPortal(){const h=$('header');if(!h||$('#vpt'))return;const b=document.createElement('button');b.id='vpt';b.className='hb';b.textContent='← Voltar';b.onclick=()=>location.href='./';h.firstElementChild.prepend(b)}
 
 /* ---------- ATUALIZAÇÃO DENTRO DO APP ---------- */
-const VER='corte-v119';
+const VER='corte-v120';
 // só pede ao navegador para procurar versão nova; quando ela entra, o app recarrega sozinho (controllerchange)
 async function checaVersao(){try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}const b=$('#upd');b&&b.remove()}
 /* botão do topo: puxa os dados novos e, se tiver versão nova do app, já instala (recarrega sozinho) */
@@ -999,8 +999,11 @@ function fPag(id,pid){const c=corteDe(id),k=calc(c),x=pid?(c.pags||[]).find(y=>y
   <label>Data</label><input id="pd" type="date" value="${x?x.data:hoje()}">
   <label>Forma</label><select id="pf">${F.map(o=>`<option ${x&&x.forma===o?'selected':''}>${o}</option>`).join('')}</select>
   <button class="btn" onclick="salvaPag()">${x?'Salvar':'Registrar'}</button>`)}
-function salvaPag(){const v=num($('#pv').value),conta=pagLe('pct');if(!(v>0))return toast('Valor');if(!conta)return toast('Diga em qual conta caiu');
+async function salvaPag(){if(!$('#pv'))return;const v=num($('#pv').value),conta=pagLe('pct');if(!(v>0))return toast('Valor');if(!conta)return toast('Diga em qual conta caiu');
   const d={valor:v,data:$('#pd').value||hoje(),forma:$('#pf').value,conta},B={tab:'cortes',id:PG.id,campo:'pags'};
+  /* o mesmo Pix digitado duas vezes: pergunta antes de somar no corte (e no app da Thaty) */
+  const ig=PG.pid?null:((corteDe(PG.id)||{}).pags||[]).find(y=>Math.abs(num(y.valor)-v)<.01);
+  if(ig){const de=PG.id;if(!await pergunta('Este corte já tem um pagamento de '+brl(v)+' em '+String(ig.data||'').slice(0,10).split('-').reverse().slice(0,2).join('/')+'. Só registre se for outro pagamento.','É outro, registrar')||PG.id!==de||!$('#pv'))return}
   if(PG.pid)acao('upd',Object.assign(B,{iid:PG.pid,patch:d}),false);else acao('push',Object.assign(B,{item:Object.assign({id:uid()},d)}),false);const din=TAB==='financeiro';close_();if(!din)detCorte(PG.id)}
 async function rmPag(id,pid){if(await pergunta('Apagar este pagamento?'))acao('rm',{tab:'cortes',id,campo:'pags',iid:pid},false)}
 function cobrar(id){enviaPDF(id,1)}
