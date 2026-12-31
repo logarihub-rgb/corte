@@ -462,32 +462,49 @@ const CK=()=>'cor_d_'+PIN;
 /* login por nome e senha: o servidor central (Estoque LOGARI API) devolve um token de 30 dias, que entra no lugar do PIN */
 const AC_CENTRAL='https://script.google.com/macros/s/AKfycbxjWT6DQ8x0DDpiM90QPeMKbzM9Na9yrV9I9Bj7ushiWNXoiAdPK_FuQ59IovZHwVpDEw/exec';
 function lgNS(){const a=$('#lgNSb'),b=$('#lgPINb'),v=a.style.display!=='none';a.style.display=v?'none':'block';b.style.display=v?'block':'none'}
+async function tokenNS(n,s){const u=navigator.userAgent||'',ap=(/iPhone/.test(u)?'iPhone':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Outro')+(matchMedia('(display-mode: standalone)').matches?' · app':'');
+  const r=await fetch(AC_CENTRAL,{method:'POST',body:JSON.stringify({action:'acesso_entrar',p:{nome:n,senha:s,app:'corte',aparelho:ap}})});const j=await r.json();if(!j||!j.ok||!j.token)throw new Error((j&&j.erro)||'Erro');return j.token}
+const erroNS=x=>/Failed to fetch|NetworkError|Load failed/.test(x.message)?'Sem conexão. Tente de novo.':x.message;
 async function entrarNS(){const n=$('#lnome').value.trim(),s=$('#lsenha').value,e=$('#lerr');if(!n||!s){e.textContent='Informe nome e senha';return}
-  e.textContent='Entrando…';try{const u=navigator.userAgent||'',ap=(/iPhone/.test(u)?'iPhone':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':'Outro')+(matchMedia('(display-mode: standalone)').matches?' · app':'');
-  const r=await fetch(AC_CENTRAL,{method:'POST',body:JSON.stringify({action:'acesso_entrar',p:{nome:n,senha:s,app:'corte',aparelho:ap}})});const j=await r.json();if(!j||!j.ok)throw new Error(j?j.erro:'Erro');$('#lsenha').value='';e.textContent='';entrar(j.token)}
-  catch(x){e.textContent=/Failed to fetch|NetworkError|Load failed/.test(x.message)?'Sem conexão. Tente de novo.':x.message}}
+  e.textContent='Entrando…';try{const t=await tokenNS(n,s);$('#lsenha').value='';e.textContent='';entrar(t)}catch(x){e.textContent=erroNS(x)}}
 async function entrar(tk){PIN=(typeof tk==='string'?tk:$('#pin').value).trim();if(!PIN)return;
   try{FILA=JSON.parse(getStore('cor_fila_'+PIN)||'[]')}catch(e){FILA=[]}
   const cache=getStore(CK());
   if(cache){try{store('cor_pin',PIN);abrir();setD(JSON.parse(cache),true);carregar();return}catch(e){}}
   try{await call('login');store('cor_pin',PIN);abrir();carregar()}catch(e){$('#lerr').textContent=e.message;if(/PIN/.test(e.message))store('cor_pin')}}
-async function sair(){if(!await pergunta('Sair deste aparelho?'))return;const L=lstContas();delete L[PIN];store('cor_contas',JSON.stringify(L));store('cor_pin');store(CK());location.reload()}
+async function sair(){if(!await pergunta('Sair deste aparelho?'))return;const L=lstContas();delete L[PIN];if(D&&D.user)delete L['@'+D.user.nome];store('cor_contas',JSON.stringify(L));store('cor_pin');store(CK());location.reload()}
 /* ---------- TROCAR DE CONTA (sócios, equipe, cliente) ---------- */
 function lstContas(){try{return JSON.parse(getStore('cor_contas')||'{}')}catch(e){return{}}}
-function guardaConta(pin,u){const L=lstContas();if(!L[pin]||L[pin].nome!==u.nome||L[pin].papel!==u.papel){L[pin]={nome:u.nome,papel:u.papel};store('cor_contas',JSON.stringify(L))}}
+/* 31/12/2026: conta de sócio só abre com a senha. Na lista fica só o nome dela (chave "@nome"), nunca o código de acesso; a da equipe continua abrindo com um toque */
+const ehSoc=u=>!u.papel||u.papel==='admin'||!!u.dono;
+function guardaConta(pin,u){const L=lstContas(),antes=JSON.stringify(L),k=ehSoc(u)?'@'+u.nome:pin;if(k!==pin)delete L[pin];L[k]={nome:u.nome,papel:u.papel};if(JSON.stringify(L)!==antes)store('cor_contas',JSON.stringify(L))}
+/* ao abrir o app: conta de sócio que não está em uso perde o acesso guardado e a cópia dos dados; lançamento que ainda não foi enviado fica guardado no nome de quem lançou (cor_fila_@nome) */
+function limpaContas(){try{const at=getStore('cor_pin')||'',L=lstContas(),dono={},J=(k,v)=>{try{return JSON.parse(getStore(k))||v}catch(e){return v}},ks=[];
+  Object.keys(L).forEach(k=>{if(k[0]==='@'||!ehSoc(L[k]))return;dono[k]=L[k].nome;L['@'+L[k].nome]={nome:L[k].nome,papel:L[k].papel};delete L[k]});
+  for(let i=0;i<localStorage.length;i++)ks.push(localStorage.key(i));const fora=id=>id&&id[0]!=='@'&&id!==at&&!L[id];
+  ks.filter(k=>k.indexOf('cor_fila_')===0&&fora(k.slice(9))).forEach(k=>{const id=k.slice(9),F=J(k,[]),nome=dono[id]||(J('cor_d_'+id,{}).user||{}).nome,resta=[];let falhou=false;
+    (Array.isArray(F)?F:[]).forEach(it=>{if(!it||!it.id)return;const n=it.de||nome;if(!n){resta.push(it);return}const kn='cor_fila_@'+n,A=J(kn,[]);if(A.some(x=>x.id===it.id))return;it.de=n;A.push(it);const t=JSON.stringify(A);store(kn,t);if(getStore(kn)!==t)falhou=true});
+    if(!falhou)store(k,resta.length?JSON.stringify(resta):undefined)});
+  ks.forEach(k=>{const m=/^cor_(?:d|v|arq|chat)_(.+)$/.exec(k);if(m&&fora(m[1])&&!(m[0].indexOf('cor_d_')===0&&getStore('cor_fila_'+m[1])))store(k)});
+  store('cor_contas',JSON.stringify(L))}catch(e){}}
+const emUso=k=>k===PIN||!!(D&&D.user&&ehSoc(D.user)&&k==='@'+D.user.nome);
 const PAPN={admin:'sócio',equipe:'equipe'};
 function contas(){if(PORTAL)return;const L=lstContas(),ks=Object.keys(L);
   let h=`<h2>Trocar de conta</h2><div class="k">Contas salvas neste aparelho</div>`;
-  h+=ks.map(k=>`<div class="item" style="display:flex;justify-content:space-between;align-items:center" onclick="mudaConta('${esc(k)}')"><b>${esc(L[k].nome)}</b><span class="pill ${k===PIN?'ok':''}">${k===PIN?'em uso':esc(PAPN[L[k].papel]||L[k].papel||'')}</span></div>`).join('');
+  h+=ks.map(k=>`<div class="item" style="display:flex;justify-content:space-between;align-items:center" data-k="${esc(k)}" onclick="mudaConta(this.dataset.k)"><b>${esc(L[k].nome)}</b><span class="pill ${emUso(k)?'ok':''}">${emUso(k)?'em uso':esc(PAPN[L[k].papel]||L[k].papel||'')}</span></div>`).join('');
   h+=`<label>Entrar com outro PIN</label><div class="row" style="gap:8px"><input id="npin" type="text" autocomplete="off" inputmode="numeric" placeholder="PIN" style="flex:1;-webkit-text-security:disc"><button class="btn" style="width:auto" onclick="novoPin()">Entrar</button></div>`;
   if(ADM()){const C=(D.clientes||[]).filter(c=>c.chave);if(C.length)h+=`<h3>Ver como cliente</h3><div class="k">Abre o portal exatamente como o cliente vê</div>`+C.map(c=>`<div class="item" style="display:flex;justify-content:space-between;align-items:center" onclick="location.href='./?c=${encodeURIComponent(c.chave)}&v=1'"><b>${esc(c.nome)}</b><span class="mut">abrir ›</span></div>`).join('')}
   open_(h)}
-function mudaConta(pin){if(pin===PIN)return close_();store('cor_pin',pin);location.reload()}
+function mudaConta(k){if(emUso(k))return close_();const c=lstContas()[k];if(!c)return close_();if(k[0]==='@'||ehSoc(c))return senhaConta(c.nome);store('cor_pin',k);location.reload()}
+function senhaConta(n){open_(`<h2>Entrar como ${esc(n)}</h2><div class="k">Conta de sócio abre só com a senha</div><label>Nome</label><input id="cnome" autocomplete="off" value="${esc(n)}"><label>Senha</label><input id="csenha" type="password" autocomplete="new-password" onkeydown="if(event.key==='Enter')entraConta()"><p id="cerr" style="color:var(--bad)"></p><button class="btn" onclick="entraConta()">Entrar</button><button class="btn sec" onclick="contas()">Voltar</button>`);setTimeout(()=>{const i=$('#csenha');i&&i.focus()},60)}
+let ENTR=false;
+async function entraConta(){const n=$('#cnome').value.trim(),s=$('#csenha').value,er=t=>{const e=$('#cerr');if(e)e.textContent=t};if(ENTR)return;if(!n||!s)return er('Informe nome e senha');ENTR=true;er('Entrando…');
+  try{const t=DEMO?((DEMO_USERS[s]||{}).nome===n?s:''):await tokenNS(n,s);if(!t)throw new Error('Senha incorreta');if(!$('#csenha'))return;store('cor_pin',t);location.reload()}catch(x){er(erroNS(x))}finally{ENTR=false}}
 function novoPin(){const v=$('#npin').value.trim();if(!v)return;store('cor_pin',v);location.reload()}
 function voltaPortal(){const h=$('header');if(!h||$('#vpt'))return;const b=document.createElement('button');b.id='vpt';b.className='hb';b.textContent='← Voltar';b.onclick=()=>location.href='./';h.firstElementChild.prepend(b)}
 
 /* ---------- ATUALIZAÇÃO DENTRO DO APP ---------- */
-const VER='corte-v120';
+const VER='corte-v121';
 // só pede ao navegador para procurar versão nova; quando ela entra, o app recarrega sozinho (controllerchange)
 async function checaVersao(){try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(e){}const b=$('#upd');b&&b.remove()}
 /* botão do topo: puxa os dados novos e, se tiver versão nova do app, já instala (recarrega sozinho) */
@@ -514,15 +531,17 @@ async function carregar(force){if(CARR)return;CARR=true;sync(true);if(!D)loading
   finally{CARR=false;loading(false);sync(FILA.length>0);if(FILA.length)processaFila()}}
 function setD(d){RAW=d;monta();render()}
 function monta(){if(!FJ&&RAW&&RAW.user){FJ=1;juntaFilas(RAW.user.nome)}D=JSON.parse(JSON.stringify(RAW));D.config=D.config||{};D.cortes=D.cortes||[];const ar=arqLocal();if(ar&&ar.L&&ar.L.length){const tem=new Set(D.cortes.map(c=>c.id));ar.L.forEach(c=>{if(!tem.has(c.id))D.cortes.push(c)})}FILA.forEach(it=>{try{opera(D,it.a,it.p)}catch(e){}});
-  $('#sub').textContent=(D.user?D.user.nome:'')+(DEMO?' · demonstração':'')+' ▾';if(D.user)guardaConta(PIN,D.user)}
+  $('#sub').textContent=(D.user?D.user.nome:'')+(DEMO?' · demonstração':'')+' ▾';if(D.user){guardaConta(PIN,D.user);if(FILA.some(it=>!it.de)){FILA.forEach(it=>{it.de=it.de||D.user.nome});salvaFila()}}}
 const ADM=()=>D&&D.user&&D.user.papel==='admin';
 function salvaFila(){store('cor_fila_'+PIN,JSON.stringify(FILA))}
 // lançamentos que ficaram na fila de um login anterior (token vencido/trocado) da MESMA pessoa entram na fila atual
 function juntaFilas(nome){try{const C=lstContas(),ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.indexOf('cor_fila_')===0&&k!=='cor_fila_'+PIN)ks.push(k)}
   let n=0;const tem=new Set(FILA.map(x=>x.id)),apagar=[];
-  ks.forEach(k=>{const dono=C[k.slice(9)];if(dono&&dono.nome!==nome)return;let L=[];try{L=JSON.parse(getStore(k)||'[]')}catch(e){}
-    (Array.isArray(L)?L:[]).forEach(it=>{if(it&&it.id&&!tem.has(it.id)){tem.add(it.id);FILA.push(it);n++}});apagar.push(k)});
-  if(n)salvaFila();if(!n||getStore('cor_fila_'+PIN))apagar.forEach(k=>store(k))}catch(e){}}
+  ks.forEach(k=>{const id=k.slice(9),dono=id[0]==='@'?id.slice(1):(C[id]||{}).nome;let L=[];try{L=JSON.parse(getStore(k)||'[]')}catch(e){}if(!Array.isArray(L))L=[];
+    /* cada lançamento leva o nome de quem lançou (de): o de outra pessoa fica guardado até ela entrar */
+    const resta=L.filter(it=>it&&it.id&&(it.de||dono)&&(it.de||dono)!==nome);
+    L.forEach(it=>{if(it&&it.id&&!resta.includes(it)&&!tem.has(it.id)){tem.add(it.id);FILA.push(it);n++}});if(!L.length||resta.length<L.length)apagar.push([k,resta])});
+  if(n)salvaFila();if(!n||getStore('cor_fila_'+PIN)===JSON.stringify(FILA))apagar.forEach(([k,r])=>store(k,r.length?JSON.stringify(r):undefined))}catch(e){}}
 async function processaFila(){if(ENV||!FILA.length)return;ENV=true;sync(true);let falhou=false;
   while(FILA.length){const it=FILA[0];let r;try{r=await call(it.a,Object.assign({},it.p,{_id:it.id}),true)}catch(e){if(/Sem conexão|PIN|ocupado|Muitas tentativas|Erro interno|timeout|Service/i.test(e.message)){if(!/Sem conexão/.test(e.message))toast('Não enviou agora: '+e.message+' · fica salvo no celular');break}r={ok:false,erro:e.message}}
     const th=ehThaty(it);FILA.shift();salvaFila();if(!r.ok){falhou=true;toast('Não salvou: '+r.erro)}else{aplicaRaw(it);if(th)TH_SUJO=1}}
@@ -530,7 +549,7 @@ async function processaFila(){if(ENV||!FILA.length)return;ENV=true;sync(true);le
 // o servidor já gravou: aplica o mesmo lançamento nos dados do celular (mesmas regras do servidor), sem baixar tudo de novo
 function aplicaRaw(it){if(!RAW)return;try{let db=RAW;if(it.p&&it.p.tab==='cortes'&&!RAW.cortes.some(c=>c.id===(it.p.rec?it.p.rec.id:it.p.id))&&it.a!=='put'){const ar=arqLocal();if(ar&&ar.L&&ar.L.some(c=>c.id===it.p.id)){opera({cortes:ar.L},it.a,it.p);store(AK(),JSON.stringify(ar));return}}opera(db,it.a,it.p)}catch(e){}}
 window.addEventListener('online',()=>{if(FILA.length)processaFila();else if(D)carregar()});
-function acao(a,p,fechar=true){const it={id:uid(),a,p};FILA.push(it);salvaFila();if(fechar)close_();monta();render();if(SHEETFN)SHEETFN();
+function acao(a,p,fechar=true){const it={id:uid(),a,p,de:D&&D.user?D.user.nome:''};FILA.push(it);salvaFila();if(fechar)close_();monta();render();if(SHEETFN)SHEETFN();
   toast(navigator.onLine?'Salvo':'Salvo no celular · envia quando tiver sinal');processaFila()}
 /* 24/12/2026: corte da Thaty finalizado, folhas corrigidas ou pagamento lançado aqui vai sozinho para o app de produção dela.
    Abre o app dela escondido (mesmo endereço, login que já está neste celular), que faz a conferência e avisa quando terminou */
@@ -1594,7 +1613,7 @@ document.addEventListener('focusout',e=>{const t=e.target;if(t.tagName==='INPUT'
 function inicia(){const q=new URLSearchParams(location.search),c=q.get('c');
   if(c){portal(c);if(q.get('v'))voltaPortal();return}
   if(DEMO)$('#ldemo').textContent='Demonstração: PIN 1234 (Manuel), 5678 (sócio) ou 1111 (equipe)';
-  const p=getStore('cor_pin');/* PIN antigo desligado no Corte: tokens dos outros apps nunca valem aqui e cada tentativa contava como senha errada */const lgL=[];(async()=>{if(p){entrar(p);return}/* nunca escrever o código no campo: o Chrome oferecia atualizar a senha */
+  limpaContas();const p=getStore('cor_pin');/* PIN antigo desligado no Corte: tokens dos outros apps nunca valem aqui e cada tentativa contava como senha errada */const lgL=[];(async()=>{if(p){entrar(p);return}/* nunca escrever o código no campo: o Chrome oferecia atualizar a senha */
     if(lgL.length){const le=$('#lerr');if(le)le.textContent='Entrando…';const ok=await Promise.any(lgL.map(q=>fetch(API,{method:'POST',body:JSON.stringify({pin:q,action:'login',p:{}})}).then(r=>r.json()).then(j=>{if(!j||!j.ok)throw 0;return q}))).catch(()=>null);if(le)le.textContent='';if(ok){entrar(ok);return}}
     $('#pin').value=''})();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',inicia);else setTimeout(inicia,0);
